@@ -32,6 +32,8 @@ The long-term product vision is an AI business receptionist that can work across
 - [Architecture overview](docs/ARCHITECTURE.md) — system responsibilities, trust boundaries, and integration approach.
 - [Roadmap](docs/ROADMAP.md) — staged delivery plan and release gates.
 - [Security policy](SECURITY.md) — reporting and handling security concerns.
+- [Testing standards](docs/TESTING.md) — required test layers and release quality gates.
+- [Contributing guide](CONTRIBUTING.md) — engineering and pull-request expectations.
 
 ## Important platform constraints
 
