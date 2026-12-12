@@ -16,6 +16,7 @@ Alam Automations is at the product-foundation stage. The documented architecture
 ## Pull request expectations
 
 Every pull request should include:
+
 - A clear problem statement and summary of the change.
 - Relevant tests and the exact validation commands run.
 - Security, privacy, tenant-isolation, and failure-mode considerations where applicable.
