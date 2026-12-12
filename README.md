@@ -12,14 +12,16 @@ The first executable milestone is a locally runnable web inbox prototype:
 - Bearer-token authentication for workspace API requests.
 - Add, list, and delete owner-approved business knowledge.
 - Create test customer conversations through the web inbox.
-- A deterministic, knowledge-grounded response matcher.
+- Deterministic matching against approved business knowledge.
+- Optional OpenAI-compatible chat-completions adapter that can phrase one matched approved fact.
+- Deterministic response fallback when AI is not configured or the provider is unavailable.
 - Automatic human-handoff state when no sufficiently clear knowledge match exists.
 - Operator replies and conversation resolution.
 - SQLite persistence.
 - Docker Compose configuration.
-- Automated API tests in GitHub Actions.
+- Automated API and AI-adapter tests in GitHub Actions.
 
-**Important:** the current receptionist is deterministic matching logic, not an LLM. The only supported conversation channel in this prototype is `web_demo`. WhatsApp Business, live phone calls, voice AI, mobile applications, payment actions, and production deployment are not connected or implemented.
+**Important:** the AI adapter is configurable but is not connected to a live provider by default. Provider credentials, model selection, provider-specific behavior, grounding evaluations, and real-world reliability have not been validated. The model is instructed to use only one matched approved fact, but prompts alone cannot guarantee factual correctness. The only supported conversation channel in this prototype is `web_demo`. WhatsApp Business, live phone calls, speech recognition/synthesis, mobile applications, payment actions, and production deployment are not connected or implemented.
 
 ## Run locally
 
@@ -49,13 +51,23 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000). On first launch, create the
 
 By default, the SQLite database is created at `data/alam_automations.sqlite3`. Set `DATABASE_PATH` to change its location.
 
+### Enable an AI provider (optional)
+
+The adapter supports providers exposing the OpenAI-compatible `/chat/completions` endpoint. Set these environment variables in the server process:
+
+- `AI_API_KEY` — provider secret.
+- `AI_MODEL` — exact model identifier supported by your provider.
+- `AI_BASE_URL` — API base URL; defaults to `https://api.openai.com/v1`.
+
+Never commit provider keys or put them in browser code. If these variables are absent, or the provider request fails, the application uses its deterministic approved-fact response. The adapter only receives the customer question and one matched business fact. Do not use it with real customer data until privacy, provider terms, retention, and security have been reviewed.
+
 ### Run with Docker
 
 ```bash
 docker compose up --build
 ```
 
-The application is available at [http://localhost:8000](http://localhost:8000). Docker Compose stores SQLite data in the named `alam_data` volume.
+The application is available at [http://localhost:8000](http://localhost:8000). Docker Compose stores SQLite data in the named `alam_data` volume. Pass provider environment variables through the deployment environment; do not bake secrets into the image.
 
 ## API
 
@@ -82,7 +94,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-The tests cover workspace setup and authentication, grounded response behavior, human handoff, operator replies, resolution, and knowledge access.
+Tests cover workspace setup and authentication, grounded response behavior, human handoff, operator replies, resolution, knowledge access, and the optional AI adapter's configured, unconfigured, and provider-failure paths.
 
 ## Product and engineering documents
 
@@ -95,7 +107,7 @@ The tests cover workspace setup and authentication, grounded response behavior, 
 
 ## Production-readiness status
 
-This repository is an early MVP foundation, not a production-ready multi-tenant SaaS. Before handling real customer data or business traffic, the product still needs hardened identity and session management, multi-tenant administration, migrations and backup/restore, rate limiting, audit logging, monitoring, privacy and retention controls, a security review, and operational deployment.
+This repository is an early MVP foundation, not a production-ready multi-tenant SaaS. Before handling real customer data or business traffic, the product still needs hardened identity and session management, multi-tenant administration, migrations and backup/restore, rate limiting, audit logging, monitoring, privacy and retention controls, a security review, model evaluation, and operational deployment.
 
 Live WhatsApp messaging requires authorized WhatsApp Business Platform credentials and webhook configuration. Business calling requires a supported telephony provider and routing arrangement. Those integrations must be implemented and tested against real provider sandboxes before they can be called connected.
 
