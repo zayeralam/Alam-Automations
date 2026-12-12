@@ -7,6 +7,7 @@ This is a technology-neutral target architecture. The repository does not yet es
 ## 1. High-level system
 
 The intended system is divided into these responsibilities:
+
 1. **Client applications** — business administration, conversation review, staff operations, and customer-facing configuration. Web is a likely first operational surface; Android and iOS remain longer-term platform targets.
 2. **API and identity layer** — authenticates users, enforces workspace boundaries, validates requests, and applies authorization.
 3. **Channel adapters** — receive and send messages through approved provider APIs. Each adapter normalizes provider-specific events into an internal conversation model.
@@ -95,6 +96,7 @@ Phone-call handling requires a business telephony arrangement that routes calls 
 ## 9. Decisions intentionally left open
 
 The following must not be guessed before requirements are validated:
+
 - First target industry and its highest-value workflow.
 - Initial channel and provider choices.
 - Frontend, backend, and mobile frameworks.
