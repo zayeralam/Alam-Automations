@@ -1,12 +1,14 @@
 import os
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 from collections.abc import Iterator
 
 DATABASE_PATH = os.getenv("DATABASE_PATH", "data/alam_automations.sqlite3")
 
 
-def connect() -> sqlite3.Connection:
+@contextmanager
+def connect() -> Iterator[sqlite3.Connection]:
     path = Path(DATABASE_PATH)
     if str(path) != ":memory:":
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -14,7 +16,14 @@ def connect() -> sqlite3.Connection:
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     connection.execute("PRAGMA busy_timeout = 5000")
-    return connection
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
 
 
 def initialize_database() -> None:
@@ -64,7 +73,3 @@ def initialize_database() -> None:
                 ON messages(conversation_id, id);
             """
         )
-
-
-def row_dict(row: sqlite3.Row | None) -> dict | None:
-    return dict(row) if row is not None else None
