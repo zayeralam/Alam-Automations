@@ -2,17 +2,24 @@ import os
 import tempfile
 from pathlib import Path
 
+import pytest
+from fastapi.testclient import TestClient
+
 TEST_DB = Path(tempfile.gettempdir()) / "alam_automations_test.sqlite3"
 os.environ["DATABASE_PATH"] = str(TEST_DB)
-if TEST_DB.exists():
-    TEST_DB.unlink()
 
-from fastapi.testclient import TestClient
-from app.main import app
 from app.database import initialize_database
+from app.main import app
 
-initialize_database()
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def reset_database():
+    if TEST_DB.exists():
+        TEST_DB.unlink()
+    initialize_database()
+    yield
 
 
 def setup_workspace():
@@ -98,7 +105,12 @@ def test_operator_reply_and_resolve():
     assert resolved.json()["status"] == "resolved"
 
 
-def test_knowledge_is_workspace_scoped():
+def test_knowledge_requires_authentication():
+    response = client.get("/api/knowledge")
+    assert response.status_code == 401
+
+
+def test_knowledge_can_be_deleted():
     token = setup_workspace()
     headers = auth(token)
     item = client.post(
@@ -106,4 +118,6 @@ def test_knowledge_is_workspace_scoped():
         headers=headers,
         json={"title": "Pricing", "content": "Consultation costs 500 rupees."},
     ).json()
-    assert client.delete(f"/api/knowledge/{item['id'] + 999}", headers=headers).status_code == 404
+    deleted = client.delete(f"/api/knowledge/{item['id']}", headers=headers)
+    assert deleted.status_code == 204
+    assert client.get("/api/knowledge", headers=headers).json()["items"] == []
