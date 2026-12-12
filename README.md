@@ -61,19 +61,17 @@ The application is available at [http://localhost:8000](http://localhost:8000). 
 
 Interactive API documentation is available at `/docs`.
 
-| Method | Endpoint | Purpose |
-| ------ | ---------------------------------- | -------------------------------- |
-| GET    | `/api/health`                     | Health check                      |
-| POST   | `/api/setup`                      | Create the first workspace        |
-| GET    | `/api/workspace`                  | Read authenticated workspace      |
-| GET    | `/api/knowledge`                  | List approved knowledge           |
-| POST   | `/api/knowledge`                  | Add approved knowledge            |
-| DELETE | `/api/knowledge/{id}`             | Delete a knowledge item           |
-| GET    | `/api/conversations`              | List conversations                |
-| POST   | `/api/conversations`              | Create a web-demo conversation    |
-| GET    | `/api/conversations/{id}`         | Read a conversation and messages  |
-| POST   | `/api/conversations/{id}/reply`   | Add an operator reply             |
-| POST   | `/api/conversations/{id}/resolve` | Resolve a conversation             |
+- `GET /api/health` — health check.
+- `POST /api/setup` — create the first workspace.
+- `GET /api/workspace` — read the authenticated workspace.
+- `GET /api/knowledge` — list approved knowledge.
+- `POST /api/knowledge` — add approved knowledge.
+- `DELETE /api/knowledge/{id}` — delete a knowledge item.
+- `GET /api/conversations` — list conversations.
+- `POST /api/conversations` — create a web-demo conversation.
+- `GET /api/conversations/{id}` — read a conversation and its messages.
+- `POST /api/conversations/{id}/reply` — add an operator reply.
+- `POST /api/conversations/{id}/resolve` — resolve a conversation.
 
 All endpoints except health and initial setup require `Authorization: Bearer <workspace-token>`.
 
