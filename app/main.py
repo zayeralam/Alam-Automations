@@ -1,0 +1,238 @@
+from contextlib import asynccontextmanager
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from pathlib import Path
+
+from app.database import connect, initialize_database
+from app.receptionist import grounded_reply
+from app.security import authenticated_workspace, hash_token, issue_token
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    initialize_database()
+    yield
+
+
+app = FastAPI(
+    title="Alam Automations API",
+    version="0.1.0",
+    description=(
+        "An early, locally runnable business-receptionist MVP. "
+        "The current assistant is deterministic and knowledge-grounded; "
+        "live AI, WhatsApp, and telephony providers are not connected."
+    ),
+    lifespan=lifespan,
+)
+app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+
+
+class SetupRequest(BaseModel):
+    business_name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=1000)
+
+
+class KnowledgeRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class ConversationRequest(BaseModel):
+    customer_name: str = Field(min_length=1, max_length=120)
+    message: str = Field(min_length=1, max_length=4000)
+
+
+class ReplyRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+
+
+@app.get("/")
+def home():
+    return FileResponse(ROOT / "static" / "index.html")
+
+
+@app.get("/api/health")
+def health():
+    with connect() as db:
+        db.execute("SELECT 1").fetchone()
+    return {"status": "ok", "service": "alam-automations-api", "version": "0.1.0"}
+
+
+@app.post("/api/setup", status_code=201)
+def setup(payload: SetupRequest):
+    token = issue_token()
+    with connect() as db:
+        if db.execute("SELECT 1 FROM workspaces LIMIT 1").fetchone():
+            raise HTTPException(
+                status_code=409,
+                detail="Initial setup has already been completed on this installation.",
+            )
+        cursor = db.execute(
+            "INSERT INTO workspaces(name, description, token_hash) VALUES (?, ?, ?)",
+            (payload.business_name.strip(), payload.description.strip(), hash_token(token)),
+        )
+        workspace_id = cursor.lastrowid
+    return {
+        "workspace": {
+            "id": workspace_id,
+            "name": payload.business_name.strip(),
+            "description": payload.description.strip(),
+        },
+        "access_token": token,
+        "warning": "Save this token securely. It is shown only once.",
+    }
+
+
+@app.get("/api/workspace")
+def get_workspace(workspace=Depends(authenticated_workspace)):
+    return {"workspace": workspace}
+
+
+@app.get("/api/knowledge")
+def list_knowledge(workspace=Depends(authenticated_workspace)):
+    with connect() as db:
+        rows = db.execute(
+            "SELECT id, title, content, updated_at FROM knowledge "
+            "WHERE workspace_id = ? ORDER BY id DESC",
+            (workspace["id"],),
+        ).fetchall()
+    return {"items": [dict(row) for row in rows]}
+
+
+@app.post("/api/knowledge", status_code=201)
+def add_knowledge(payload: KnowledgeRequest, workspace=Depends(authenticated_workspace)):
+    title, content = payload.title.strip(), payload.content.strip()
+    if not title or not content:
+        raise HTTPException(status_code=422, detail="Title and content cannot be blank.")
+    with connect() as db:
+        cursor = db.execute(
+            "INSERT INTO knowledge(workspace_id, title, content) VALUES (?, ?, ?)",
+            (workspace["id"], title, content),
+        )
+        row = db.execute(
+            "SELECT id, title, content, updated_at FROM knowledge WHERE id = ?",
+            (cursor.lastrowid,),
+        ).fetchone()
+    return dict(row)
+
+
+@app.delete("/api/knowledge/{item_id}", status_code=204)
+def delete_knowledge(item_id: int, workspace=Depends(authenticated_workspace)):
+    with connect() as db:
+        cursor = db.execute(
+            "DELETE FROM knowledge WHERE id = ? AND workspace_id = ?",
+            (item_id, workspace["id"]),
+        )
+        if cursor.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Knowledge item not found.")
+    return None
+
+
+def conversation_payload(db, conversation_id: int, workspace_id: int):
+    row = db.execute(
+        "SELECT id, customer_name, channel, status, created_at, updated_at "
+        "FROM conversations WHERE id = ? AND workspace_id = ?",
+        (conversation_id, workspace_id),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    messages = db.execute(
+        "SELECT id, sender, body, created_at FROM messages "
+        "WHERE conversation_id = ? ORDER BY id",
+        (conversation_id,),
+    ).fetchall()
+    return {**dict(row), "messages": [dict(message) for message in messages]}
+
+
+@app.get("/api/conversations")
+def list_conversations(workspace=Depends(authenticated_workspace)):
+    with connect() as db:
+        rows = db.execute(
+            "SELECT id, customer_name, channel, status, created_at, updated_at "
+            "FROM conversations WHERE workspace_id = ? ORDER BY updated_at DESC, id DESC",
+            (workspace["id"],),
+        ).fetchall()
+        return {"items": [dict(row) for row in rows]}
+
+
+@app.post("/api/conversations", status_code=201)
+def create_conversation(
+    payload: ConversationRequest,
+    workspace=Depends(authenticated_workspace),
+):
+    customer_name, message = payload.customer_name.strip(), payload.message.strip()
+    if not customer_name or not message:
+        raise HTTPException(status_code=422, detail="Customer name and message cannot be blank.")
+    with connect() as db:
+        cursor = db.execute(
+            "INSERT INTO conversations(workspace_id, customer_name, channel) "
+            "VALUES (?, ?, 'web_demo')",
+            (workspace["id"], customer_name),
+        )
+        conversation_id = cursor.lastrowid
+        db.execute(
+            "INSERT INTO messages(conversation_id, sender, body) VALUES (?, 'customer', ?)",
+            (conversation_id, message),
+        )
+        knowledge = db.execute(
+            "SELECT title, content FROM knowledge WHERE workspace_id = ?",
+            (workspace["id"],),
+        ).fetchall()
+        reply, needs_human = grounded_reply(message, [dict(item) for item in knowledge])
+        db.execute(
+            "INSERT INTO messages(conversation_id, sender, body) VALUES (?, 'assistant', ?)",
+            (conversation_id, reply),
+        )
+        status = "needs_human" if needs_human else "open"
+        db.execute(
+            "UPDATE conversations SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (status, conversation_id),
+        )
+        return conversation_payload(db, conversation_id, workspace["id"])
+
+
+@app.get("/api/conversations/{conversation_id}")
+def get_conversation(conversation_id: int, workspace=Depends(authenticated_workspace)):
+    with connect() as db:
+        return conversation_payload(db, conversation_id, workspace["id"])
+
+
+@app.post("/api/conversations/{conversation_id}/reply")
+def reply_to_conversation(
+    conversation_id: int,
+    payload: ReplyRequest,
+    workspace=Depends(authenticated_workspace),
+):
+    message = payload.message.strip()
+    if not message:
+        raise HTTPException(status_code=422, detail="Reply cannot be blank.")
+    with connect() as db:
+        conversation_payload(db, conversation_id, workspace["id"])
+        db.execute(
+            "INSERT INTO messages(conversation_id, sender, body) VALUES (?, 'operator', ?)",
+            (conversation_id, message),
+        )
+        db.execute(
+            "UPDATE conversations SET status = 'open', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (conversation_id,),
+        )
+        return conversation_payload(db, conversation_id, workspace["id"])
+
+
+@app.post("/api/conversations/{conversation_id}/resolve")
+def resolve_conversation(
+    conversation_id: int,
+    workspace=Depends(authenticated_workspace),
+):
+    with connect() as db:
+        conversation_payload(db, conversation_id, workspace["id"])
+        db.execute(
+            "UPDATE conversations SET status = 'resolved', updated_at = CURRENT_TIMESTAMP "
+            "WHERE id = ?",
+            (conversation_id,),
+        )
+        return conversation_payload(db, conversation_id, workspace["id"])
