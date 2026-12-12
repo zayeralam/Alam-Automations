@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5f2">
+  <title>Alam Automations — Business Inbox</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Alam Automations home">
+      <span class="brand-mark">A</span>
+      <span>alam<span class="brand-light">automations</span></span>
+    </a>
+    <span class="status"><i></i> Local workspace</span>
+  </header>
+
+  <main id="setup-view" class="setup-shell hidden">
+    <section class="setup-card">
+      <p class="eyebrow">GET STARTED</p>
+      <h1>Set up your business workspace.</h1>
+      <p class="muted">Create a private local workspace, then add verified business information before testing the receptionist.</p>
+      <form id="setup-form" class="stack">
+        <label>Business name<input name="business_name" maxlength="120" required placeholder="Your business name"></label>
+        <label>What does your business do?<textarea name="description" maxlength="1000" rows="3" placeholder="A short description (optional)"></textarea></label>
+        <button class="primary" type="submit">Create workspace</button>
+      </form>
+      <p id="setup-error" class="error" role="alert"></p>
+    </section>
+  </main>
+
+  <main id="app-view" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="workspace-block">
+        <span class="eyebrow">WORKSPACE</span>
+        <strong id="business-name">Your business</strong>
+        <span id="business-description" class="muted small"></span>
+      </div>
+      <div class="side-label">WORKSPACE</div>
+      <button class="nav-item active" type="button"><span>▤</span> Conversations <span id="conversation-count" class="count">0</span></button>
+      <button class="nav-item" id="knowledge-nav" type="button"><span>▧</span> Business knowledge</button>
+      <div class="sidebar-bottom">
+        <span class="live-dot"></span><span class="small muted">Local prototype · data on this device/server</span>
+        <button id="signout" class="text-button" type="button">Forget this browser session</button>
+      </div>
+    </aside>
+
+    <section class="main-panel">
+      <div class="page-heading">
+        <div><p class="eyebrow">CUSTOMER OPERATIONS</p><h1>Conversations</h1><p class="muted">Review incoming requests and take over whenever the assistant needs help.</p></div>
+        <button id="new-conversation" class="primary" type="button">＋ New test conversation</button>
+      </div>
+      <div class="notice"><strong>Prototype mode</strong><span>This build uses a deterministic knowledge matcher, not a connected LLM. It does not connect to WhatsApp or phone networks.</span></div>
+      <div class="inbox-layout">
+        <section class="conversation-list-panel">
+          <div class="list-heading"><strong>Inbox</strong><span id="list-total" class="muted small">0 conversations</span></div>
+          <div id="conversation-list" class="conversation-list"><div class="empty">No conversations yet.</div></div>
+        </section>
+        <section class="chat-panel" id="chat-panel">
+          <div class="empty chat-empty"><div class="empty-icon">✳</div><strong>Select a conversation</strong><span class="muted">Customer messages will appear here.</span></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="new-dialog">
+    <form id="conversation-form" class="dialog-form">
+      <div class="dialog-heading"><div><p class="eyebrow">INBOX DEMO</p><h2>Start a test conversation</h2></div><button class="icon-button" type="button" data-close="new-dialog" aria-label="Close">×</button></div>
+      <label>Customer name<input name="customer_name" required maxlength="120" placeholder="Alex"></label>
+      <label>Customer message<textarea name="message" required maxlength="4000" rows="4" placeholder="Do you offer weekend appointments?"></textarea></label>
+      <p id="conversation-error" class="error" role="alert"></p>
+      <button class="primary" type="submit">Send test message</button>
+    </form>
+  </dialog>
+
+  <dialog id="knowledge-dialog">
+    <form id="knowledge-form" class="dialog-form">
+      <div class="dialog-heading"><div><p class="eyebrow">BUSINESS CONTEXT</p><h2>Verified business information</h2></div><button class="icon-button" type="button" data-close="knowledge-dialog" aria-label="Close">×</button></div>
+      <p class="muted small">Only add information the business has verified and approved. The demo assistant uses these entries and escalates unclear questions.</p>
+      <label>Topic<input name="title" required maxlength="160" placeholder="Opening hours"></label>
+      <label>Approved answer<textarea name="content" required maxlength="4000" rows="4" placeholder="We are open Monday to Saturday, 9 AM to 6 PM."></textarea></label>
+      <p id="knowledge-error" class="error" role="alert"></p>
+      <button class="primary" type="submit">Save business information</button>
+      <div id="knowledge-items" class="knowledge-items"></div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

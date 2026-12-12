@@ -1,8 +1,8 @@
 # Roadmap
 
-This roadmap describes delivery gates, not promised dates. Work advances when the exit criteria are met.
+This roadmap describes delivery gates, not promised dates. Work advances when the exit criteria are met. Checked items refer only to work present in the repository; they do not imply production readiness.
 
-## Stage 0 — Product and technical foundation
+## Stage 0 — Product and repository foundation
 
 - [x] Establish product direction and boundaries.
 - [x] Document a technology-neutral target architecture.
@@ -10,46 +10,56 @@ This roadmap describes delivery gates, not promised dates. Work advances when th
 - [x] Add repository ignore rules and consistent editor settings.
 - [x] Document contribution, testing, and release quality standards.
 - [x] Configure automated Markdown checks in GitHub Actions.
+- [x] Add an initial runnable web/API application and SQLite persistence.
+- [x] Add workspace setup and bearer-token-protected API routes.
+- [x] Add business knowledge management and a deterministic grounded-response baseline.
+- [x] Add conversation inbox operations, operator replies, and human-handoff state.
+- [x] Add API tests and an application CI workflow.
+- [x] Add Docker and Docker Compose configuration.
+
+**Exit status:** A local prototype can be run and exercised. It is not a production SaaS and has no live external channel integrations.
+
+## Stage 1 — Validate the first real customer workflow
+
 - [ ] Interview businesses in candidate industries.
 - [ ] Select one initial industry and one measurable workflow.
+- [ ] Validate the current workflow with real operators.
 - [ ] Define privacy, consent, retention, and data-flow requirements.
-- [ ] Record the initial technology decisions.
+- [ ] Test the prototype with representative, non-sensitive scenarios.
+- [ ] Record initial technology and deployment decisions based on pilot needs.
 
 **Exit gate:** A specific user, painful workflow, buyer, and measurable pilot outcome are supported by evidence.
 
-## Stage 1 — Narrow working prototype
+## Stage 2 — Secure pilot application
 
-- [ ] Implement workspace identity and tenant isolation.
-- [ ] Build business profile and approved knowledge management.
-- [ ] Implement one authorized inbound channel.
-- [ ] Build a conversation state model and operator inbox.
-- [ ] Add grounded AI response generation with source tracking.
-- [ ] Add human handoff and owner review.
-- [ ] Add webhook validation, idempotency, retries, and audit events.
-- [ ] Create automated tests for authorization, grounding, and failure paths.
+- [ ] Replace single-install setup with production identity, workspace membership, and role-based access.
+- [ ] Add database migrations, backup, restore, and retention controls.
+- [ ] Add audit events, rate limits, monitoring, and alerting.
+- [ ] Add a production-grade AI provider adapter with grounded retrieval and evaluation.
+- [ ] Add robust conversation assignment, notifications, and human handoff.
+- [ ] Complete threat modelling and security/privacy review.
+- [ ] Run integration and end-to-end tests against controlled dependencies.
 
-**Exit gate:** A controlled test business can complete the selected workflow, and unsafe or uncertain cases reliably reach a human.
+**Exit gate:** A controlled pilot business can use the selected workflow with tested security, operational recovery, and acceptable quality.
 
-## Stage 2 — Pilot readiness
+## Stage 3 — Authorized channel integrations
 
-- [ ] Add operational dashboards and integration health.
-- [ ] Add retention, export, and deletion controls appropriate to the pilot.
-- [ ] Run security and privacy reviews.
-- [ ] Test provider outages, duplicate events, delayed events, and model failures.
-- [ ] Run a limited pilot with explicit business and customer disclosures.
-- [ ] Measure quality, resolution, escalation, reliability, and operator time saved.
+- [ ] Implement and verify an authorized WhatsApp Business Platform adapter.
+- [ ] Verify webhook signatures, delivery receipts, retries, idempotency, and opt-in/template policy handling.
+- [ ] Implement a business telephony adapter using a supported provider and routing arrangement.
+- [ ] Test call transfer, consent and recording behavior where applicable, provider outages, and escalation.
+- [ ] Add additional channels only after each existing channel is reliable.
 
-**Exit gate:** Pilot evidence demonstrates repeatable value without unacceptable correctness, privacy, or reliability failures.
+**Exit gate:** Each provider integration has passed sandbox and controlled pilot tests with real credentials and documented operational behavior.
 
-## Stage 3 — Expand carefully
+## Stage 4 — Expand the product
 
-- [ ] Add the next channel only after the first channel is reliable.
-- [ ] Add business telephony through a supported provider and routing setup.
-- [ ] Introduce narrowly scoped workflow actions with explicit permissions.
+- [ ] Add narrowly scoped workflow actions with explicit permissions and audit trails.
 - [ ] Add Android and iOS applications when validated workflows require them.
 - [ ] Improve analytics, administration, and integration management.
+- [ ] Validate pricing, retention, and repeatable customer value.
 
-**Exit gate:** Each new channel or action meets the same security, reliability, and user-value standards as the existing product.
+**Exit gate:** Each new capability meets the same security, reliability, and user-value standards as the existing product.
 
 ## Release rule
 
