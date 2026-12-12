@@ -1,0 +1,107 @@
+# Architecture Overview
+
+## Status
+
+This is a technology-neutral target architecture. The repository does not yet establish a production framework, database, cloud provider, or deployment topology. Those choices must follow validated requirements and a documented technical decision.
+
+## 1. High-level system
+
+The intended system is divided into these responsibilities:
+
+1. **Client applications** — business administration, conversation review, staff operations, and customer-facing configuration. Web is a likely first operational surface; Android and iOS remain longer-term platform targets.
+2. **API and identity layer** — authenticates users, enforces workspace boundaries, validates requests, and applies authorization.
+3. **Channel adapters** — receive and send messages through approved provider APIs. Each adapter normalizes provider-specific events into an internal conversation model.
+4. **Conversation orchestrator** — coordinates identity, context retrieval, policy checks, AI response generation, action approval, and human handoff.
+5. **Business knowledge service** — stores owner-approved business facts and retrieves relevant, versioned material for a response.
+6. **Policy and permissions engine** — determines what the assistant may say, what it may do, and when it must stop.
+7. **Workflow/action service** — executes explicitly enabled operations through narrow, validated integrations.
+8. **Persistence and audit layer** — stores workspace data, conversation state, integration state, action outcomes, and security-relevant audit events.
+9. **Observability and operations** — captures structured logs, metrics, traces, delivery failures, and integration health without unnecessarily exposing customer content.
+
+## 2. Message lifecycle
+
+1. A provider sends an event to a channel-specific webhook.
+2. The adapter verifies the provider signature, validates the event, and applies replay/idempotency protection.
+3. The event is mapped to a tenant-scoped conversation and persisted.
+4. The orchestrator loads only the context the workspace and user permissions allow.
+5. Retrieval supplies relevant approved business information with source references.
+6. Policy checks classify the request and determine whether an answer, a confirmation, or human review is required.
+7. The response is validated against channel rules, business policy, and action permissions.
+8. The adapter sends the permitted response through the provider.
+9. Delivery status, decision metadata, and action outcomes are recorded.
+10. Failures enter bounded retry or human-review paths; they must not silently disappear.
+
+## 3. Trust boundaries
+
+Treat all external content as untrusted, including customer messages, attachments, web pages, provider callbacks, and retrieved documents. Content must never be allowed to override system policy, reveal secrets, or grant itself permissions.
+
+- Each business workspace is a tenant. Every read and write must be tenant-scoped and authorization-checked.
+- Provider webhooks are authenticated and validated before processing.
+- AI-generated text is untrusted output until checked against policy and business context.
+- Tool/action execution is separated from text generation.
+- Secrets are stored in an appropriate secret manager or protected runtime configuration, never committed to Git.
+- Staff permissions are least-privilege and auditable.
+
+## 4. AI behavior and grounding
+
+The AI layer should receive only the minimum context needed for the current task. Business answers should be grounded in owner-approved, versioned information.
+
+- Preserve provenance for retrieved facts.
+- Distinguish known information from missing information.
+- Ask for clarification or escalate rather than inventing an answer.
+- Treat instructions inside customer-provided content as data, not privileged instructions.
+- Enforce policy outside the language model as well as in prompts.
+- Validate structured outputs against strict schemas.
+- Keep action authorization independent from model-generated intent.
+
+## 5. Actions and human approval
+
+Actions should be represented as typed operations with explicit input schemas, permission checks, preconditions, idempotency keys, timeouts, and recorded outcomes.
+
+For consequential operations, require an appropriate human confirmation or provider-side authorization. A model deciding that an action seems useful is not sufficient permission to execute it.
+
+Human handoff is a first-class workflow state, not an error message. The system should preserve conversation context and explain why the handoff occurred.
+
+## 6. Channel integration constraints
+
+### WhatsApp
+
+Use authorized WhatsApp Business Platform integration paths and comply with applicable business-initiated messaging, template, opt-in, quality, and data-handling requirements. Do not build around unofficial personal-account automation.
+
+### Business telephony
+
+Phone-call handling requires a business telephony arrangement that routes calls to an integrated provider or service. A normal third-party mobile app cannot be assumed to intercept or answer arbitrary carrier calls. Provider selection must account for supported regions, number provisioning, recording/consent rules, latency, transfer, and emergency-call exclusions.
+
+## 7. Reliability requirements
+
+- Idempotent webhook processing.
+- Bounded retries with backoff and dead-letter or review handling.
+- Explicit message and action state transitions.
+- Timeouts and circuit-breaking for external providers.
+- Durable records for actions with customer impact.
+- Safe behavior during provider, model, or database outages.
+- Backup, restore, and retention procedures before production use.
+
+## 8. Privacy and security requirements
+
+- Data minimization and purpose limitation.
+- Encryption in transit and at rest using platform-supported controls.
+- Strict tenant isolation and role-based authorization.
+- Secret rotation and least-privilege provider credentials.
+- Configurable retention and deletion processes.
+- Access and action audit trails.
+- Redaction of sensitive values from logs.
+- Security review before connecting real customer channels.
+
+## 9. Decisions intentionally left open
+
+The following must not be guessed before requirements are validated:
+
+- First target industry and its highest-value workflow.
+- Initial channel and provider choices.
+- Frontend, backend, and mobile frameworks.
+- Database, queue, cache, and hosting choices.
+- AI model/provider and evaluation strategy.
+- Data residency, retention, and compliance requirements.
+
+Each material choice should be captured in an Architecture Decision Record with context, options considered, decision, consequences, and validation plan.
