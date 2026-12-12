@@ -68,6 +68,7 @@ The first release should prove one narrow, valuable workflow for one selected in
 ## 8. Success measures
 
 The team should define baselines with pilot businesses. Candidate measures include:
+
 - Correctness of answers against approved business information.
 - Percentage of conversations resolved without avoidable human intervention.
 - Appropriate escalation rate and missed-escalation rate.
