@@ -7,6 +7,9 @@ This roadmap describes delivery gates, not promised dates. Work advances when th
 - [x] Establish product direction and boundaries.
 - [x] Document a technology-neutral target architecture.
 - [x] Identify channel and mobile-platform constraints.
+- [x] Add repository ignore rules and consistent editor settings.
+- [x] Document contribution, testing, and release quality standards.
+- [x] Configure automated Markdown checks in GitHub Actions.
 - [ ] Interview businesses in candidate industries.
 - [ ] Select one initial industry and one measurable workflow.
 - [ ] Define privacy, consent, retention, and data-flow requirements.
