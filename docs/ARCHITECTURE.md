@@ -2,7 +2,7 @@
 
 ## Status
 
-This is a technology-neutral target architecture. The repository does not yet establish a production framework, database, cloud provider, or deployment topology. Those choices must follow validated requirements and a documented technical decision.
+This document describes the target architecture. The first local prototype now uses Python, FastAPI, SQLite, and a static browser interface. That stack is an implementation baseline for the prototype, not yet a validated production architecture. Production database, hosting, identity, queueing, AI provider, and channel-provider choices remain subject to customer workflow, scale, security, and compliance requirements.
 
 ## 1. High-level system
 
@@ -93,7 +93,15 @@ Phone-call handling requires a business telephony arrangement that routes calls 
 - Redaction of sensitive values from logs.
 - Security review before connecting real customer channels.
 
-## 9. Decisions intentionally left open
+## 9. Current prototype boundary
+
+The current executable prototype provides a single-install workspace, hashed bearer-token authentication, owner-managed knowledge entries, a web-demo conversation inbox, deterministic keyword matching against approved knowledge, operator replies, and conversation resolution. SQLite persists the prototype data. The web UI and API are served by the same FastAPI process.
+
+The response matcher is deliberately not described as generative AI. It returns a selected approved knowledge entry only when its basic matching threshold is met; otherwise it flags the conversation for human handling. This baseline is suitable for local workflow testing only. It is not a substitute for semantic retrieval, model evaluation, robust identity, or production-grade policy enforcement.
+
+The prototype has no WhatsApp webhook, WhatsApp outbound messaging, phone-call routing, speech recognition, speech synthesis, mobile client, payment workflow, production deployment, or production monitoring. The only supported conversation source is the local web demo.
+
+## 10. Decisions intentionally left open
 
 The following must not be guessed before requirements are validated:
 
