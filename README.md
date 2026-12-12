@@ -1,48 +1,106 @@
 # Alam Automations
 
-**AI-powered business communication and workflow automation.**
+**A business-receptionist product in active development.**
 
-Alam Automations is being developed toward one clear goal: help businesses handle customer conversations and routine operational work more reliably, while keeping people in control.
+Alam Automations is being built to help businesses manage customer conversations, answer from verified business information, and route uncertain requests to a human operator.
 
-The long-term product vision is an AI business receptionist that can work across supported channels such as WhatsApp and business telephony, use business-owner-approved information, complete explicitly authorized workflows, and hand conversations to a human when needed.
+## What works in this repository today
 
-> **Project status:** Early-stage foundation. This repository currently contains product direction and engineering principles, not a production-ready application. Integrations, supported workflows, and platform capabilities will be documented as they are implemented and verified.
+The first executable milestone is a locally runnable web inbox prototype:
 
-## Product direction
+- One-time creation of a local business workspace.
+- Bearer-token authentication for workspace API requests.
+- Add, list, and delete owner-approved business knowledge.
+- Create test customer conversations through the web inbox.
+- A deterministic, knowledge-grounded response matcher.
+- Automatic human-handoff state when no sufficiently clear knowledge match exists.
+- Operator replies and conversation resolution.
+- SQLite persistence.
+- Docker Compose configuration.
+- Automated API tests in GitHub Actions.
 
-- **One business context:** approved business information, policies, services, hours, and operating rules.
-- **Connected conversations:** a consistent view of customer interactions across supported channels.
-- **Grounded responses:** answers should be based on approved business information, not invented policies or promises.
-- **Controlled actions:** the system should only perform actions that the business has explicitly enabled.
-- **Human handoff:** uncertain, sensitive, exceptional, or high-impact requests should reach a person.
-- **Operational visibility:** owners should be able to review conversations, actions, failures, and handoffs.
+**Important:** the current receptionist is deterministic matching logic, not an LLM. The only supported conversation channel in this prototype is `web_demo`. WhatsApp Business, live phone calls, voice AI, mobile applications, payment actions, and production deployment are not connected or implemented.
 
-## Principles
+## Run locally
 
-1. Reliability before autonomy.
-2. Customer privacy and data minimization by design.
-3. Explicit consent and authorized channel integrations.
-4. Clear audit trails for consequential actions.
-5. Safe failure: when confidence or permissions are insufficient, stop and escalate.
-6. Measurable product claims only; no capability is considered implemented until tested.
+Requirements: Python 3.11 or newer.
 
-## Repository guide
+### Windows PowerShell
 
-- [Product brief](docs/PRODUCT_BRIEF.md) — users, problem, product boundaries, and success criteria.
-- [Architecture overview](docs/ARCHITECTURE.md) — system responsibilities, trust boundaries, and integration approach.
-- [Roadmap](docs/ROADMAP.md) — staged delivery plan and release gates.
-- [Security policy](SECURITY.md) — reporting and handling security concerns.
-- [Testing standards](docs/TESTING.md) — required test layers and release quality gates.
-- [Contributing guide](CONTRIBUTING.md) — engineering and pull-request expectations.
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
 
-## Important platform constraints
+### macOS / Linux
 
-Alam Automations will use supported business-channel integrations. It will not assume that a normal mobile app can silently intercept arbitrary personal cellular calls or bypass WhatsApp/operating-system restrictions. Business calling requires an appropriately configured telephony provider, business number, forwarding, or other supported routing arrangement. WhatsApp automation must use authorized WhatsApp Business integrations and comply with applicable platform policies, consent requirements, and messaging rules.
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
 
-## Development status
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). On first launch, create the business workspace. The API returns a workspace access token once; save it securely. The browser UI stores the token in local storage for this local prototype.
 
-No production stack, customer deployment, service-level guarantee, or completed integration is claimed yet. Technology choices will be made against the product requirements and validated before implementation.
+By default, the SQLite database is created at `data/alam_automations.sqlite3`. Set `DATABASE_PATH` to change its location.
+
+### Run with Docker
+
+```bash
+docker compose up --build
+```
+
+The application is available at [http://localhost:8000](http://localhost:8000). Docker Compose stores SQLite data in the named `alam_data` volume.
+
+## API
+
+Interactive API documentation is available at `/docs`.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/health` | Health check |
+| POST | `/api/setup` | Create the first workspace |
+| GET | `/api/workspace` | Read authenticated workspace |
+| GET | `/api/knowledge` | List approved knowledge |
+| POST | `/api/knowledge` | Add approved knowledge |
+| DELETE | `/api/knowledge/{id}` | Delete a knowledge item |
+| GET | `/api/conversations` | List conversations |
+| POST | `/api/conversations` | Create a web-demo conversation |
+| GET | `/api/conversations/{id}` | Read a conversation and messages |
+| POST | `/api/conversations/{id}/reply` | Add an operator reply |
+| POST | `/api/conversations/{id}/resolve` | Resolve a conversation |
+
+All endpoints except health and initial setup require `Authorization: Bearer <workspace-token>`.
+
+## Test suite
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest
+```
+
+The tests cover workspace setup and authentication, grounded response behavior, human handoff, operator replies, resolution, and knowledge access.
+
+## Product and engineering documents
+
+- [Product brief](docs/PRODUCT_BRIEF.md)
+- [Architecture overview](docs/ARCHITECTURE.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Testing and release gates](docs/TESTING.md)
+- [Security policy](SECURITY.md)
+- [Contribution guide](CONTRIBUTING.md)
+
+## Production-readiness status
+
+This repository is an early MVP foundation, not a production-ready multi-tenant SaaS. Before handling real customer data or business traffic, the product still needs hardened identity and session management, multi-tenant administration, migrations and backup/restore, rate limiting, audit logging, monitoring, privacy and retention controls, a security review, and operational deployment.
+
+Live WhatsApp messaging requires authorized WhatsApp Business Platform credentials and webhook configuration. Business calling requires a supported telephony provider and routing arrangement. Those integrations must be implemented and tested against real provider sandboxes before they can be called connected.
 
 ## License
 
-No open-source license is currently provided. Public visibility on GitHub does not itself grant permission to reuse, distribute, or create derivative works from this code.
+No open-source license is granted at this stage. Public repository visibility does not itself grant permission to reuse, distribute, or create derivative works from this code.
