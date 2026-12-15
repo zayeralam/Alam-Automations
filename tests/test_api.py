@@ -50,6 +50,23 @@ def test_workspace_setup_and_token_authentication():
     assert client.post("/api/setup", json={"business_name": "Second"}).status_code == 409
 
 
+def test_setup_rejects_whitespace_name_and_normalizes_saved_values():
+    rejected = client.post(
+        "/api/setup",
+        json={"business_name": "   ", "description": "   "},
+    )
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"] == "Business name cannot be blank."
+
+    accepted = client.post(
+        "/api/setup",
+        json={"business_name": "  Northstar Dental  ", "description": "  Dental clinic  "},
+    )
+    assert accepted.status_code == 201
+    assert accepted.json()["workspace"]["name"] == "Northstar Dental"
+    assert accepted.json()["workspace"]["description"] == "Dental clinic"
+
+
 def test_grounded_answer_and_human_handoff():
     token = setup_workspace()
     headers = auth(token)
@@ -121,3 +138,4 @@ def test_knowledge_can_be_deleted():
     deleted = client.delete(f"/api/knowledge/{item['id']}", headers=headers)
     assert deleted.status_code == 204
     assert client.get("/api/knowledge", headers=headers).json()["items"] == []
+}
