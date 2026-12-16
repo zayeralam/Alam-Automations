@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -160,21 +160,38 @@ def conversation_payload(db, conversation_id: int, workspace_id: int):
 @app.get("/api/conversations")
 def list_conversations(
     status: Literal["open", "needs_human", "resolved"] | None = None,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     workspace=Depends(authenticated_workspace),
 ):
-    query = (
-        "SELECT id, customer_name, channel, status, created_at, updated_at "
-        "FROM conversations WHERE workspace_id = ?"
-    )
+    where_clause = "WHERE workspace_id = ?"
     parameters: tuple = (workspace["id"],)
     if status is not None:
-        query += " AND status = ?"
+        where_clause += " AND status = ?"
         parameters += (status,)
-    query += " ORDER BY updated_at DESC, id DESC"
 
     with connect() as db:
-        rows = db.execute(query, parameters).fetchall()
-    return {"items": [dict(row) for row in rows]}
+        total_count = db.execute(
+            f"SELECT COUNT(*) FROM conversations {where_clause}",
+            parameters,
+        ).fetchone()[0]
+        rows = db.execute(
+            "SELECT id, customer_name, channel, status, created_at, updated_at "
+            f"FROM conversations {where_clause} "
+            "ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
+            parameters + (limit, offset),
+        ).fetchall()
+
+    items = [dict(row) for row in rows]
+    return {
+        "items": items,
+        "pagination": {
+            "limit": limit,
+            "offset": offset,
+            "total_count": total_count,
+            "has_more": offset + len(items) < total_count,
+        },
+    }
 
 
 @app.post("/api/conversations", status_code=201)
