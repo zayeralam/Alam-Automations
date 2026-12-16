@@ -1,5 +1,7 @@
 import re
 
+from app.ai import generate_grounded_reply
+
 STOP_WORDS = {
     "a", "an", "and", "are", "as", "at", "be", "can", "do", "does", "for",
     "from", "how", "i", "in", "is", "it", "me", "my", "of", "on", "or",
@@ -16,10 +18,10 @@ def terms(value: str) -> set[str]:
 
 
 def grounded_reply(message: str, knowledge_items: list[dict]) -> tuple[str, bool]:
-    """Return a verbatim knowledge-based response, or require a human.
+    """Answer from one clearly matched approved fact; otherwise require a human.
 
-    This deliberately does not call an LLM. It is a deterministic MVP safety
-    baseline: it will not invent business facts when no clear match exists.
+    The optional AI provider may only phrase the selected fact. Missing or failed
+    provider configuration falls back to the original deterministic response.
     """
     query_terms = terms(message)
     if not query_terms:
@@ -52,4 +54,7 @@ def grounded_reply(message: str, knowledge_items: list[dict]) -> tuple[str, bool
             True,
         )
 
+    ai_answer = generate_grounded_reply(message, best)
+    if ai_answer is not None:
+        return ai_answer, False
     return f"Here is the business information I can verify: {best['content']}", False
