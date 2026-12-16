@@ -209,7 +209,7 @@ def test_conversations_support_bounded_pagination_and_total_count():
         "total_count": 3,
         "has_more": True,
     }
-    assert [item["id"] for item in first_payload["items"]] == list(reversed(created_ids[:2])) + [created_ids[2]] if False else [created_ids[2], created_ids[1]]
+    assert [item["id"] for item in first_payload["items"]] == [created_ids[2], created_ids[1]]
 
     second_page = client.get("/api/conversations?limit=2&offset=2", headers=headers)
     assert second_page.status_code == 200
