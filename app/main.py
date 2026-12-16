@@ -64,8 +64,16 @@ def health():
 
 @app.post("/api/setup", status_code=201)
 def setup(payload: SetupRequest):
+    business_name = payload.business_name.strip()
+    description = payload.description.strip()
+    if not business_name:
+        raise HTTPException(status_code=422, detail="Business name cannot be blank.")
+
     token = issue_token()
     with connect() as db:
+        # Serialize first-time setup attempts so concurrent requests cannot
+        # both observe an empty installation and create separate workspaces.
+        db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT 1 FROM workspaces LIMIT 1").fetchone():
             raise HTTPException(
                 status_code=409,
@@ -73,14 +81,14 @@ def setup(payload: SetupRequest):
             )
         cursor = db.execute(
             "INSERT INTO workspaces(name, description, token_hash) VALUES (?, ?, ?)",
-            (payload.business_name.strip(), payload.description.strip(), hash_token(token)),
+            (business_name, description, hash_token(token)),
         )
         workspace_id = cursor.lastrowid
     return {
         "workspace": {
             "id": workspace_id,
-            "name": payload.business_name.strip(),
-            "description": payload.description.strip(),
+            "name": business_name,
+            "description": description,
         },
         "access_token": token,
         "warning": "Save this token securely. It is shown only once.",
