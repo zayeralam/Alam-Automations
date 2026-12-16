@@ -15,6 +15,7 @@ The first executable milestone is a locally runnable web inbox prototype:
 - A deterministic, knowledge-grounded response matcher.
 - Automatic human-handoff state when no sufficiently clear knowledge match exists.
 - Operator replies and conversation resolution.
+- Status filtering and bounded pagination for the conversation inbox API.
 - SQLite persistence.
 - Docker Compose configuration.
 - Automated API tests in GitHub Actions.
@@ -67,11 +68,13 @@ Interactive API documentation is available at `/docs`.
 - `GET /api/knowledge` — list approved knowledge.
 - `POST /api/knowledge` — add approved knowledge.
 - `DELETE /api/knowledge/{id}` — delete a knowledge item.
-- `GET /api/conversations` — list conversations.
+- `GET /api/conversations` — list conversations; supports optional `status`, `limit` (1–100, default 50), and `offset` (default 0) query parameters.
 - `POST /api/conversations` — create a web-demo conversation.
 - `GET /api/conversations/{id}` — read a conversation and its messages.
 - `POST /api/conversations/{id}/reply` — add an operator reply.
 - `POST /api/conversations/{id}/resolve` — resolve a conversation.
+
+The conversation-list response includes `items` and a `pagination` object containing `limit`, `offset`, `total_count`, and `has_more`. Status filtering and pagination are applied within the authenticated workspace.
 
 All endpoints except health and initial setup require `Authorization: Bearer <workspace-token>`.
 
@@ -82,7 +85,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-The tests cover workspace setup and authentication, grounded response behavior, human handoff, operator replies, resolution, and knowledge access.
+The tests cover workspace setup and authentication, grounded response behavior, human handoff, operator replies, resolution, knowledge access, conversation status filters, pagination boundaries, and filtered result counts.
 
 ## Product and engineering documents
 
