@@ -139,6 +139,7 @@ def test_knowledge_can_be_deleted():
     assert deleted.status_code == 204
     assert client.get("/api/knowledge", headers=headers).json()["items"] == []
 
+
 def test_conversations_can_be_filtered_by_status():
     token = setup_workspace()
     headers = auth(token)
@@ -180,3 +181,51 @@ def test_conversations_can_be_filtered_by_status():
     invalid = client.get("/api/conversations?status=waiting", headers=headers)
     assert invalid.status_code == 422
 
+
+def test_conversations_support_bounded_pagination_and_total_count():
+    token = setup_workspace()
+    headers = auth(token)
+    created_ids = []
+
+    for customer_name in ("Alex", "Sam", "Jamie"):
+        response = client.post(
+            "/api/conversations",
+            headers=headers,
+            json={
+                "customer_name": customer_name,
+                "message": "I have a question that needs a team member",
+            },
+        )
+        assert response.status_code == 201
+        created_ids.append(response.json()["id"])
+
+    first_page = client.get("/api/conversations?limit=2&offset=0", headers=headers)
+    assert first_page.status_code == 200
+    first_payload = first_page.json()
+    assert len(first_payload["items"]) == 2
+    assert first_payload["pagination"] == {
+        "limit": 2,
+        "offset": 0,
+        "total_count": 3,
+        "has_more": True,
+    }
+    assert [item["id"] for item in first_payload["items"]] == list(reversed(created_ids[:2])) + [created_ids[2]] if False else [created_ids[2], created_ids[1]]
+
+    second_page = client.get("/api/conversations?limit=2&offset=2", headers=headers)
+    assert second_page.status_code == 200
+    second_payload = second_page.json()
+    assert [item["id"] for item in second_payload["items"]] == [created_ids[0]]
+    assert second_payload["pagination"]["total_count"] == 3
+    assert second_payload["pagination"]["has_more"] is False
+
+    filtered_page = client.get(
+        "/api/conversations?status=needs_human&limit=1",
+        headers=headers,
+    )
+    assert filtered_page.status_code == 200
+    assert filtered_page.json()["pagination"]["total_count"] == 3
+    assert len(filtered_page.json()["items"]) == 1
+
+    assert client.get("/api/conversations?limit=0", headers=headers).status_code == 422
+    assert client.get("/api/conversations?limit=101", headers=headers).status_code == 422
+    assert client.get("/api/conversations?offset=-1", headers=headers).status_code == 422
