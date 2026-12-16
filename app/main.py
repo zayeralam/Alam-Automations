@@ -4,6 +4,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from pathlib import Path
+from typing import Literal
 
 from app.database import connect, initialize_database
 from app.receptionist import grounded_reply
@@ -157,14 +158,23 @@ def conversation_payload(db, conversation_id: int, workspace_id: int):
 
 
 @app.get("/api/conversations")
-def list_conversations(workspace=Depends(authenticated_workspace)):
+def list_conversations(
+    status: Literal["open", "needs_human", "resolved"] | None = None,
+    workspace=Depends(authenticated_workspace),
+):
+    query = (
+        "SELECT id, customer_name, channel, status, created_at, updated_at "
+        "FROM conversations WHERE workspace_id = ?"
+    )
+    parameters: tuple = (workspace["id"],)
+    if status is not None:
+        query += " AND status = ?"
+        parameters += (status,)
+    query += " ORDER BY updated_at DESC, id DESC"
+
     with connect() as db:
-        rows = db.execute(
-            "SELECT id, customer_name, channel, status, created_at, updated_at "
-            "FROM conversations WHERE workspace_id = ? ORDER BY updated_at DESC, id DESC",
-            (workspace["id"],),
-        ).fetchall()
-        return {"items": [dict(row) for row in rows]}
+        rows = db.execute(query, parameters).fetchall()
+    return {"items": [dict(row) for row in rows]}
 
 
 @app.post("/api/conversations", status_code=201)
