@@ -138,3 +138,45 @@ def test_knowledge_can_be_deleted():
     deleted = client.delete(f"/api/knowledge/{item['id']}", headers=headers)
     assert deleted.status_code == 204
     assert client.get("/api/knowledge", headers=headers).json()["items"] == []
+
+def test_conversations_can_be_filtered_by_status():
+    token = setup_workspace()
+    headers = auth(token)
+    knowledge = client.post(
+        "/api/knowledge",
+        headers=headers,
+        json={"title": "Opening hours", "content": "We are open Monday to Saturday, 9 AM to 6 PM."},
+    )
+    assert knowledge.status_code == 201
+
+    open_conversation = client.post(
+        "/api/conversations",
+        headers=headers,
+        json={"customer_name": "Alex", "message": "What are your opening hours?"},
+    )
+    assert open_conversation.status_code == 201
+    assert open_conversation.json()["status"] == "open"
+
+    handoff_conversation = client.post(
+        "/api/conversations",
+        headers=headers,
+        json={"customer_name": "Sam", "message": "Can you guarantee my treatment outcome?"},
+    )
+    assert handoff_conversation.status_code == 201
+    assert handoff_conversation.json()["status"] == "needs_human"
+
+    resolved = client.post(
+        f"/api/conversations/{handoff_conversation.json()['id']}/resolve",
+        headers=headers,
+    )
+    assert resolved.status_code == 200
+    assert resolved.json()["status"] == "resolved"
+
+    for status in ("open", "needs_human", "resolved"):
+        response = client.get(f"/api/conversations?status={status}", headers=headers)
+        assert response.status_code == 200
+        assert all(item["status"] == status for item in response.json()["items"])
+
+    invalid = client.get("/api/conversations?status=waiting", headers=headers)
+    assert invalid.status_code == 422
+
