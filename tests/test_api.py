@@ -138,4 +138,3 @@ def test_knowledge_can_be_deleted():
     deleted = client.delete(f"/api/knowledge/{item['id']}", headers=headers)
     assert deleted.status_code == 204
     assert client.get("/api/knowledge", headers=headers).json()["items"] == []
-}
