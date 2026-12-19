@@ -230,3 +230,58 @@ def test_conversations_support_bounded_pagination_and_total_count():
     assert client.get("/api/conversations?limit=0", headers=headers).status_code == 422
     assert client.get("/api/conversations?limit=101", headers=headers).status_code == 422
     assert client.get("/api/conversations?offset=-1", headers=headers).status_code == 422
+
+
+def test_resolved_conversation_can_be_reopened():
+    token = setup_workspace()
+    headers = auth(token)
+    created = client.post(
+        "/api/conversations",
+        headers=headers,
+        json={"customer_name": "Taylor", "message": "I need help with a special request"},
+    )
+    assert created.status_code == 201
+    conversation_id = created.json()["id"]
+
+    resolved = client.post(
+        f"/api/conversations/{conversation_id}/resolve",
+        headers=headers,
+    )
+    assert resolved.status_code == 200
+    assert resolved.json()["status"] == "resolved"
+
+    reopened = client.post(
+        f"/api/conversations/{conversation_id}/reopen",
+        headers=headers,
+    )
+    assert reopened.status_code == 200
+    assert reopened.json()["status"] == "open"
+    assert reopened.json()["id"] == conversation_id
+
+    listed = client.get(
+        "/api/conversations?status=open",
+        headers=headers,
+    )
+    assert listed.status_code == 200
+    assert [item["id"] for item in listed.json()["items"]] == [conversation_id]
+
+
+def test_reopening_requires_a_resolved_existing_conversation():
+    token = setup_workspace()
+    headers = auth(token)
+    created = client.post(
+        "/api/conversations",
+        headers=headers,
+        json={"customer_name": "Jordan", "message": "Please have a team member contact me"},
+    )
+    conversation_id = created.json()["id"]
+
+    not_resolved = client.post(
+        f"/api/conversations/{conversation_id}/reopen",
+        headers=headers,
+    )
+    assert not_resolved.status_code == 409
+    assert not_resolved.json()["detail"] == "Only resolved conversations can be reopened."
+
+    missing = client.post("/api/conversations/999999/reopen", headers=headers)
+    assert missing.status_code == 404

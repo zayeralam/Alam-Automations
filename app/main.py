@@ -273,3 +273,27 @@ def resolve_conversation(
             (conversation_id,),
         )
         return conversation_payload(db, conversation_id, workspace["id"])
+
+@app.post("/api/conversations/{conversation_id}/reopen")
+def reopen_conversation(
+    conversation_id: int,
+    workspace=Depends(authenticated_workspace),
+):
+    with connect() as db:
+        conversation = db.execute(
+            "SELECT status FROM conversations WHERE id = ? AND workspace_id = ?",
+            (conversation_id, workspace["id"]),
+        ).fetchone()
+        if conversation is None:
+            raise HTTPException(status_code=404, detail="Conversation not found.")
+        if conversation["status"] != "resolved":
+            raise HTTPException(
+                status_code=409,
+                detail="Only resolved conversations can be reopened.",
+            )
+        db.execute(
+            "UPDATE conversations SET status = 'open', updated_at = CURRENT_TIMESTAMP "
+            "WHERE id = ? AND workspace_id = ?",
+            (conversation_id, workspace["id"]),
+        )
+        return conversation_payload(db, conversation_id, workspace["id"])

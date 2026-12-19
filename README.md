@@ -74,6 +74,7 @@ Interactive API documentation is available at `/docs`.
 - `GET /api/conversations/{id}` — read a conversation and its messages.
 - `POST /api/conversations/{id}/reply` — add an operator reply.
 - `POST /api/conversations/{id}/resolve` — resolve a conversation.
+- `POST /api/conversations/{id}/reopen` — reopen a resolved conversation.
 
 The conversation-list response includes `items` and a `pagination` object containing `limit`, `offset`, `total_count`, and `has_more`. Status filtering and pagination are applied within the authenticated workspace.
 
