@@ -117,6 +117,32 @@ def test_ai_engine_parses_and_validates_mocked_tool_calls():
     assert fake_client.completions.calls[0]["tools"]
 
 
+def test_ai_engine_accepts_explicit_callback_request_tool_call():
+    fake_client = FakeOpenAIClient(
+        tool_calls=[
+            tool_call(
+                "create_appointment_request",
+                {
+                    "service_name": "Callback",
+                    "preferred_time": "Tomorrow afternoon",
+                    "reason": "The customer explicitly asked for a callback.",
+                },
+            )
+        ]
+    )
+    result = generate_grounded_reply(
+        "Please call me back tomorrow afternoon.",
+        [],
+        client=fake_client,
+        customer_name="Jordan",
+    )
+
+    assert result.needs_human is False
+    assert len(result.actions) == 1
+    assert result.actions[0].name == "create_appointment_request"
+    assert result.actions[0].arguments["service_name"] == "Callback"
+
+
 def test_ai_engine_rejects_invalid_contact_tool_arguments():
     fake_client = FakeOpenAIClient(
         tool_calls=[
