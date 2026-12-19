@@ -1,3 +1,4 @@
+import json
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
@@ -23,11 +24,9 @@ app = FastAPI(
     title="Alam Automations API",
     version="0.1.0",
     description=(
-        "An early, locally runnable business-receptionist MVP. "
-        "Customer responses use approved workspace knowledge through an "
-        "optional OpenAI engine or deterministic fallback, with human "
-        "handoff when the answer is uncertain. WhatsApp and telephony are "
-        "not connected."
+        "A locally runnable business-receptionist MVP with approved-knowledge "
+        "responses, optional AI-assisted customer capture and appointment "
+        "requests, and workspace-scoped audit history."
     ),
     lifespan=lifespan,
 )
@@ -53,6 +52,147 @@ class ReplyRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
 
 
+class AppointmentStatusRequest(BaseModel):
+    status: Literal["pending", "confirmed", "cancelled"]
+
+
+def _write_audit_log(
+    db,
+    workspace_id: int,
+    conversation_id: int | None,
+    action_name: str,
+    payload: dict,
+    reason: str,
+) -> None:
+    db.execute(
+        "INSERT INTO audit_logs(workspace_id, conversation_id, action_name, payload_json, reason) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (
+            workspace_id,
+            conversation_id,
+            action_name,
+            json.dumps(payload, ensure_ascii=False, sort_keys=True),
+            reason[:240],
+        ),
+    )
+
+
+def _execute_ai_actions(
+    db,
+    workspace_id: int,
+    conversation_id: int,
+    customer_name: str,
+    actions,
+) -> None:
+    """Execute only validated action proposals, scoped to this workspace."""
+    from app.ai_engine import ToolAction
+
+    if not actions:
+        return
+    if any(not isinstance(action, ToolAction) for action in actions):
+        raise ValueError("Unvalidated AI action reached the execution layer.")
+
+    customer_id = None
+    customer_actions = [
+        action for action in actions if action.name == "upsert_customer_profile"
+    ]
+    appointment_actions = [
+        action for action in actions if action.name == "create_appointment_request"
+    ]
+    if len(customer_actions) + len(appointment_actions) != len(actions):
+        raise ValueError("Unsupported AI action reached the execution layer.")
+
+    for action in customer_actions:
+        args = action.arguments
+        external_handle = args["external_handle"].strip()
+        existing = db.execute(
+            "SELECT id FROM customers WHERE workspace_id = ? AND external_handle = ?",
+            (workspace_id, external_handle),
+        ).fetchone()
+        if existing:
+            customer_id = existing["id"]
+            db.execute(
+                "UPDATE customers SET name = ?, notes = CASE WHEN ? = '' THEN notes "
+                "ELSE ? END, updated_at = CURRENT_TIMESTAMP "
+                "WHERE id = ? AND workspace_id = ?",
+                (
+                    args["name"],
+                    args.get("notes", ""),
+                    args.get("notes", ""),
+                    customer_id,
+                    workspace_id,
+                ),
+            )
+        else:
+            cursor = db.execute(
+                "INSERT INTO customers(workspace_id, external_handle, name, notes) "
+                "VALUES (?, ?, ?, ?)",
+                (
+                    workspace_id,
+                    external_handle,
+                    args["name"],
+                    args.get("notes", ""),
+                ),
+            )
+            customer_id = cursor.lastrowid
+
+        _write_audit_log(
+            db,
+            workspace_id,
+            conversation_id,
+            action.name,
+            args,
+            args["reason"],
+        )
+
+    for action in appointment_actions:
+        args = action.arguments
+        if customer_id is None:
+            existing = db.execute(
+                "SELECT id FROM customers WHERE workspace_id = ? "
+                "AND name = ? COLLATE NOCASE ORDER BY id DESC LIMIT 1",
+                (workspace_id, customer_name),
+            ).fetchone()
+            if existing:
+                customer_id = existing["id"]
+            else:
+                cursor = db.execute(
+                    "INSERT INTO customers(workspace_id, name) VALUES (?, ?)",
+                    (workspace_id, customer_name),
+                )
+                customer_id = cursor.lastrowid
+
+        cursor = db.execute(
+            "INSERT INTO appointments("
+            "workspace_id, conversation_id, customer_id, service_name, preferred_time"
+            ") VALUES (?, ?, ?, ?, ?)",
+            (
+                workspace_id,
+                conversation_id,
+                customer_id,
+                args["service_name"],
+                args["preferred_time"],
+            ),
+        )
+        appointment_id = cursor.lastrowid
+        audit_payload = {
+            **args,
+            "appointment_id": appointment_id,
+            "customer_id": customer_id,
+            "service_name": args["service_name"],
+            "preferred_time": args["preferred_time"],
+            "status": "pending",
+        }
+        _write_audit_log(
+            db,
+            workspace_id,
+            conversation_id,
+            action.name,
+            audit_payload,
+            args["reason"],
+        )
+
+
 @app.get("/")
 def home():
     return FileResponse(ROOT / "static" / "index.html")
@@ -74,8 +214,6 @@ def setup(payload: SetupRequest):
 
     token = issue_token()
     with connect() as db:
-        # Serialize first-time setup attempts so concurrent requests cannot
-        # both observe an empty installation and create separate workspaces.
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT 1 FROM workspaces LIMIT 1").fetchone():
             raise HTTPException(
@@ -196,6 +334,136 @@ def list_conversations(
     }
 
 
+@app.get("/api/customers")
+def list_customers(
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    workspace=Depends(authenticated_workspace),
+):
+    with connect() as db:
+        total_count = db.execute(
+            "SELECT COUNT(*) FROM customers WHERE workspace_id = ?",
+            (workspace["id"],),
+        ).fetchone()[0]
+        rows = db.execute(
+            "SELECT id, external_handle, name, notes, created_at, updated_at "
+            "FROM customers WHERE workspace_id = ? "
+            "ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
+            (workspace["id"], limit, offset),
+        ).fetchall()
+    items = [dict(row) for row in rows]
+    return {
+        "items": items,
+        "pagination": {
+            "limit": limit,
+            "offset": offset,
+            "total_count": total_count,
+            "has_more": offset + len(items) < total_count,
+        },
+    }
+
+
+@app.get("/api/appointments")
+def list_appointments(
+    status: Literal["pending", "confirmed", "cancelled"] | None = None,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    workspace=Depends(authenticated_workspace),
+):
+    where_clause = "WHERE a.workspace_id = ?"
+    parameters: tuple = (workspace["id"],)
+    if status is not None:
+        where_clause += " AND a.status = ?"
+        parameters += (status,)
+    with connect() as db:
+        total_count = db.execute(
+            f"SELECT COUNT(*) FROM appointments a {where_clause}",
+            parameters,
+        ).fetchone()[0]
+        rows = db.execute(
+            "SELECT a.id, a.conversation_id, a.customer_id, c.name AS customer_name, "
+            "a.service_name, a.preferred_time, a.status, a.created_at "
+            "FROM appointments a LEFT JOIN customers c ON c.id = a.customer_id "
+            f"{where_clause} ORDER BY a.created_at DESC, a.id DESC LIMIT ? OFFSET ?",
+            parameters + (limit, offset),
+        ).fetchall()
+    items = [dict(row) for row in rows]
+    return {
+        "items": items,
+        "pagination": {
+            "limit": limit,
+            "offset": offset,
+            "total_count": total_count,
+            "has_more": offset + len(items) < total_count,
+        },
+    }
+
+
+@app.patch("/api/appointments/{appointment_id}")
+def update_appointment_status(
+    appointment_id: int,
+    payload: AppointmentStatusRequest,
+    workspace=Depends(authenticated_workspace),
+):
+    with connect() as db:
+        appointment = db.execute(
+            "SELECT id, conversation_id, status FROM appointments "
+            "WHERE id = ? AND workspace_id = ?",
+            (appointment_id, workspace["id"]),
+        ).fetchone()
+        if appointment is None:
+            raise HTTPException(status_code=404, detail="Appointment not found.")
+        db.execute(
+            "UPDATE appointments SET status = ? WHERE id = ? AND workspace_id = ?",
+            (payload.status, appointment_id, workspace["id"]),
+        )
+        _write_audit_log(
+            db,
+            workspace["id"],
+            appointment["conversation_id"],
+            "update_appointment_status",
+            {"appointment_id": appointment_id, "status": payload.status},
+            "Workspace operator updated the appointment request status.",
+        )
+        row = db.execute(
+            "SELECT a.id, a.conversation_id, a.customer_id, c.name AS customer_name, "
+            "a.service_name, a.preferred_time, a.status, a.created_at "
+            "FROM appointments a LEFT JOIN customers c ON c.id = a.customer_id "
+            "WHERE a.id = ? AND a.workspace_id = ?",
+            (appointment_id, workspace["id"]),
+        ).fetchone()
+    return dict(row)
+
+
+@app.get("/api/audit-logs")
+def list_audit_logs(
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    workspace=Depends(authenticated_workspace),
+):
+    with connect() as db:
+        total_count = db.execute(
+            "SELECT COUNT(*) FROM audit_logs WHERE workspace_id = ?",
+            (workspace["id"],),
+        ).fetchone()[0]
+        rows = db.execute(
+            "SELECT id, conversation_id, action_name, payload_json, reason, created_at "
+            "FROM audit_logs WHERE workspace_id = ? "
+            "ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+            (workspace["id"], limit, offset),
+        ).fetchall()
+    items = [dict(row) for row in rows]
+    return {
+        "items": items,
+        "pagination": {
+            "limit": limit,
+            "offset": offset,
+            "total_count": total_count,
+            "has_more": offset + len(items) < total_count,
+        },
+    }
+
+
 @app.post("/api/conversations", status_code=201)
 def create_conversation(
     payload: ConversationRequest,
@@ -220,6 +488,13 @@ def create_conversation(
             (workspace["id"],),
         ).fetchall()
         result = grounded_reply(message, [dict(item) for item in knowledge])
+        _execute_ai_actions(
+            db,
+            workspace["id"],
+            conversation_id,
+            customer_name,
+            result.actions,
+        )
         db.execute(
             "INSERT INTO messages(conversation_id, sender, body) VALUES (?, 'assistant', ?)",
             (conversation_id, result.reply),
@@ -273,6 +548,7 @@ def resolve_conversation(
             (conversation_id,),
         )
         return conversation_payload(db, conversation_id, workspace["id"])
+
 
 @app.post("/api/conversations/{conversation_id}/reopen")
 def reopen_conversation(
