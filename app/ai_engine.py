@@ -53,6 +53,14 @@ class CustomerProfileArguments(BaseModel):
             raise ValueError("Value cannot be blank.")
         return value
 
+    @field_validator("name")
+    @classmethod
+    def strip_optional_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
     @field_validator("external_handle")
     @classmethod
     def validate_contact_handle(cls, value: str) -> str:
@@ -315,16 +323,19 @@ def generate_grounded_reply(
                 return _handoff(
                     "An AI action contained contact or booking details not explicitly present in the customer message."
                 )
-            reply = assistant_message.content
-            if not isinstance(reply, str) or not reply.strip():
-                names = {action.name for action in actions}
-                if "create_appointment_request" in names:
-                    reply = (
-                        "I've recorded your appointment request. It is pending "
-                        "confirmation by the business team."
-                    )
-                else:
-                    reply = "Thanks. I've saved the contact details you shared."
+            names = {action.name for action in actions}
+            if "create_appointment_request" in names and "upsert_customer_profile" in names:
+                reply = (
+                    "Thanks. I've saved your contact details and recorded your "
+                    "appointment request. It is pending confirmation by the business team."
+                )
+            elif "create_appointment_request" in names:
+                reply = (
+                    "I've recorded your appointment request. It is pending "
+                    "confirmation by the business team."
+                )
+            else:
+                reply = "Thanks. I've saved the contact details you shared."
             return AIResult(
                 reply=reply.strip()[:4000],
                 needs_human=False,
