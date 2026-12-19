@@ -218,7 +218,7 @@ def create_conversation(
         result = grounded_reply(message, [dict(item) for item in knowledge])
         db.execute(
             "INSERT INTO messages(conversation_id, sender, body) VALUES (?, 'assistant', ?)",
-            (result.reply, conversation_id),
+            (conversation_id, result.reply),
         )
         status = "needs_human" if result.needs_human else "open"
         db.execute(
