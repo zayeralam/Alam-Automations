@@ -27,6 +27,7 @@ def connect() -> Iterator[sqlite3.Connection]:
 
 
 def initialize_database() -> None:
+    """Create application tables and indexes without altering existing data."""
     with connect() as db:
         db.executescript(
             """
@@ -65,11 +66,57 @@ def initialize_database() -> None:
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
 
+            CREATE TABLE IF NOT EXISTS customers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                external_handle TEXT,
+                name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 120),
+                notes TEXT NOT NULL DEFAULT '' CHECK(length(notes) <= 2000),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS appointments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+                customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL,
+                service_name TEXT NOT NULL CHECK(length(service_name) BETWEEN 1 AND 120),
+                preferred_time TEXT NOT NULL CHECK(length(preferred_time) BETWEEN 1 AND 160),
+                status TEXT NOT NULL DEFAULT 'pending'
+                    CHECK(status IN ('pending', 'confirmed', 'cancelled')),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS audit_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                conversation_id INTEGER REFERENCES conversations(id) ON DELETE SET NULL,
+                action_name TEXT NOT NULL CHECK(length(action_name) BETWEEN 1 AND 100),
+                payload_json TEXT NOT NULL,
+                reason TEXT NOT NULL CHECK(length(reason) BETWEEN 1 AND 240),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
             CREATE INDEX IF NOT EXISTS idx_knowledge_workspace
                 ON knowledge(workspace_id);
             CREATE INDEX IF NOT EXISTS idx_conversations_workspace_updated
                 ON conversations(workspace_id, updated_at DESC);
             CREATE INDEX IF NOT EXISTS idx_messages_conversation
                 ON messages(conversation_id, id);
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_workspace_external_handle
+                ON customers(workspace_id, external_handle)
+                WHERE external_handle IS NOT NULL;
+            CREATE INDEX IF NOT EXISTS idx_customers_workspace_updated
+                ON customers(workspace_id, updated_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_appointments_workspace_created
+                ON appointments(workspace_id, created_at DESC, id DESC);
+            CREATE INDEX IF NOT EXISTS idx_appointments_conversation
+                ON appointments(conversation_id);
+            CREATE INDEX IF NOT EXISTS idx_audit_logs_workspace_created
+                ON audit_logs(workspace_id, created_at DESC, id DESC);
+            CREATE INDEX IF NOT EXISTS idx_audit_logs_conversation
+                ON audit_logs(conversation_id);
             """
+        )
         )
