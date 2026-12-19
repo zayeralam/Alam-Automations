@@ -95,6 +95,8 @@ def grounded_reply(
     requests human assistance instead of silently using keyword matching.
     """
     if os.getenv("OPENAI_API_KEY"):
+        if customer_name is None:
+            return generate_grounded_reply(message, knowledge_items)
         return generate_grounded_reply(
             message, knowledge_items, customer_name=customer_name
         )
