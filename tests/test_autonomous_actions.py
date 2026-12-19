@@ -131,7 +131,7 @@ def test_ai_engine_rejects_invalid_contact_tool_arguments():
         ]
     )
     result = generate_grounded_reply(
-        "Save my contact details.", [], client=fake_client
+        "My phone number is 123456789; save my contact details.", [], client=fake_client
     )
 
     assert result.needs_human is True
