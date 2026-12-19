@@ -56,8 +56,8 @@ class CustomerProfileArguments(BaseModel):
     @field_validator("external_handle")
     @classmethod
     def validate_contact_handle(cls, value: str) -> str:
-        is_email = re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", value) is not None
-        is_phone = re.fullmatch(r"\\+?[0-9][0-9 ()-]{5,24}", value) is not None
+        is_email = re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value) is not None
+        is_phone = re.fullmatch(r"\+?[0-9][0-9 ()-]{5,24}", value) is not None
         if not (is_email or is_phone):
             raise ValueError("Contact must be a valid email address or phone number.")
         return value
