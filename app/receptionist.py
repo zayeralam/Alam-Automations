@@ -84,12 +84,18 @@ def _deterministic_reply(
     )
 
 
-def grounded_reply(message: str, knowledge_items: list[dict]) -> AIResult:
+def grounded_reply(
+    message: str,
+    knowledge_items: list[dict],
+    customer_name: str | None = None,
+) -> AIResult:
     """Use OpenAI when configured; otherwise retain deterministic matching.
 
     A configured but unavailable or failing AI provider fails closed and
     requests human assistance instead of silently using keyword matching.
     """
     if os.getenv("OPENAI_API_KEY"):
-        return generate_grounded_reply(message, knowledge_items)
+        return generate_grounded_reply(
+            message, knowledge_items, customer_name=customer_name
+        )
     return _deterministic_reply(message, knowledge_items)
