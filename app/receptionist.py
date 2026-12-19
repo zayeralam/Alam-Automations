@@ -69,6 +69,13 @@ def _deterministic_reply(
         )
 
     confidence = min(1.0, score / len(query_terms))
+    if confidence < 0.75:
+        return AIResult(
+            reply=HANDOFF_REPLY,
+            needs_human=True,
+            confidence=confidence,
+            reason="The keyword match confidence is below 0.75.",
+        )
     return AIResult(
         reply=f"Here is the business information I can verify: {best['content']}",
         needs_human=False,
