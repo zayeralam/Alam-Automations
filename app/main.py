@@ -136,12 +136,23 @@ def _execute_ai_actions(
             )
             customer_id = cursor.lastrowid
 
+        audit_args = dict(args)
+        handle = audit_args.get("external_handle", "")
+        if handle:
+            if "@" in handle:
+                local_part, domain = handle.split("@", 1)
+                audit_args["external_handle"] = (
+                    f"{local_part[:1]}***@{domain}"
+                )
+            else:
+                digits = "".join(character for character in handle if character.isdigit())
+                audit_args["external_handle"] = f"***{digits[-4:]}"
         _write_audit_log(
             db,
             workspace_id,
             conversation_id,
             action.name,
-            args,
+            audit_args,
             args["reason"],
         )
 
