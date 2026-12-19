@@ -120,6 +120,19 @@ def test_model_requested_handoff_is_respected():
     assert result.reply == HANDOFF_REPLY
 
 
+def test_non_verbatim_model_answer_fails_closed():
+    client = FakeClient(
+        model_json(reply="We are open every day, all day.", confidence=0.99)
+    )
+    result = generate_grounded_reply(
+        "What are your opening hours?", KNOWLEDGE, client=client
+    )
+
+    assert result.needs_human is True
+    assert result.reply == HANDOFF_REPLY
+    assert "exact excerpt" in result.reason
+
+
 def test_no_knowledge_does_not_call_openai():
     client = FakeClient(model_json())
     result = generate_grounded_reply("What are your hours?", [], client=client)
