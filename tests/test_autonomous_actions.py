@@ -142,7 +142,7 @@ def test_ai_engine_rejects_unknown_tool_names():
     fake_client = FakeOpenAIClient(
         tool_calls=[tool_call("delete_workspace", {"workspace_id": 1})]
     )
-    result = generate_grounded_reply("Please help.", [], client=fake_client)
+    result = generate_grounded_reply("Please book a callback.", [], client=fake_client)
 
     assert result.needs_human is True
     assert result.actions == ()
