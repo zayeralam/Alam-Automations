@@ -196,6 +196,17 @@ def test_receptionist_uses_deterministic_fallback_without_api_key(monkeypatch):
     assert result.reason
 
 
+def test_deterministic_fallback_hands_off_below_confidence_threshold(monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    result = grounded_reply(
+        "opening hours weekend availability",
+        KNOWLEDGE,
+    )
+
+    assert result.needs_human is True
+    assert result.confidence < CONFIDENCE_THRESHOLD
+
+
 def test_receptionist_uses_ai_when_api_key_is_configured(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     client = FakeClient(model_json(confidence=0.91))
