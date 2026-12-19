@@ -25,7 +25,7 @@ HANDOFF_REPLY = (
 @dataclass(frozen=True)
 class ToolAction:
     name: str
-    arguments: dict[str, str]
+    arguments: dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -41,11 +41,11 @@ class CustomerProfileArguments(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     external_handle: str = Field(min_length=3, max_length=254)
-    name: str = Field(min_length=1, max_length=120)
+    name: str | None = Field(default=None, min_length=1, max_length=120)
     notes: str = Field(default="", max_length=2000)
     reason: str = Field(min_length=1, max_length=240)
 
-    @field_validator("external_handle", "name", "reason")
+    @field_validator("external_handle", "reason")
     @classmethod
     def strip_required_values(cls, value: str) -> str:
         value = value.strip()
@@ -106,7 +106,7 @@ TOOLS = [
                         "description": "Short explanation of why the customer record is being saved.",
                     },
                 },
-                "required": ["external_handle", "name", "reason"],
+                "required": ["external_handle", "reason"],
             },
         },
     },
@@ -175,6 +175,7 @@ def generate_grounded_reply(
     *,
     client: Any | None = None,
     model: str | None = None,
+    customer_name: str | None = None,
 ) -> AIResult:
     """Generate a grounded reply and validated action proposals.
 
@@ -236,6 +237,7 @@ def generate_grounded_reply(
                     "content": json.dumps(
                         {
                             "customer_message": message,
+                            "conversation_customer_name": customer_name,
                             "APPROVED_KNOWLEDGE": approved_items,
                         },
                         ensure_ascii=False,
@@ -258,6 +260,9 @@ def generate_grounded_reply(
 
             if not actions:
                 return _handoff("The AI returned an empty action request.")
+            action_names = [action.name for action in actions]
+            if len(actions) > 2 or len(set(action_names)) != len(action_names):
+                return _handoff("The AI returned duplicate or excessive action requests.")
             reply = assistant_message.content
             if not isinstance(reply, str) or not reply.strip():
                 names = {action.name for action in actions}
