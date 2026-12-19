@@ -24,8 +24,10 @@ app = FastAPI(
     version="0.1.0",
     description=(
         "An early, locally runnable business-receptionist MVP. "
-        "The current assistant is deterministic and knowledge-grounded; "
-        "live AI, WhatsApp, and telephony providers are not connected."
+        "Customer responses use approved workspace knowledge through an "
+        "optional OpenAI engine or deterministic fallback, with human "
+        "handoff when the answer is uncertain. WhatsApp and telephony are "
+        "not connected."
     ),
     lifespan=lifespan,
 )
@@ -217,12 +219,12 @@ def create_conversation(
             "SELECT title, content FROM knowledge WHERE workspace_id = ?",
             (workspace["id"],),
         ).fetchall()
-        reply, needs_human = grounded_reply(message, [dict(item) for item in knowledge])
+        result = grounded_reply(message, [dict(item) for item in knowledge])
         db.execute(
             "INSERT INTO messages(conversation_id, sender, body) VALUES (?, 'assistant', ?)",
-            (conversation_id, reply),
+            (conversation_id, result.reply),
         )
-        status = "needs_human" if needs_human else "open"
+        status = "needs_human" if result.needs_human else "open"
         db.execute(
             "UPDATE conversations SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
             (status, conversation_id),

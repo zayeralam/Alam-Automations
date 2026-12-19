@@ -12,15 +12,16 @@ The first executable milestone is a locally runnable web inbox prototype:
 - Bearer-token authentication for workspace API requests.
 - Add, list, and delete owner-approved business knowledge.
 - Create test customer conversations through the web inbox.
-- A deterministic, knowledge-grounded response matcher.
-- Automatic human-handoff state when no sufficiently clear knowledge match exists.
+- An optional OpenAI JSON-mode response engine that answers only with exact excerpts from approved workspace knowledge.
+- A deterministic keyword-matcher fallback when OPENAI_API_KEY is not configured.
+- Confidence scoring and automatic human handoff when confidence is below 0.75, knowledge coverage is unclear, or the AI provider fails.
 - Operator replies and conversation resolution.
 - Status filtering and bounded pagination for the conversation inbox API.
 - SQLite persistence.
 - Docker Compose configuration.
 - Automated API tests in GitHub Actions.
 
-**Important:** the current receptionist is deterministic matching logic, not an LLM. The only supported conversation channel in this prototype is `web_demo`. WhatsApp Business, live phone calls, voice AI, mobile applications, payment actions, and production deployment are not connected or implemented.
+**Important:** the receptionist uses the OpenAI API only when OPENAI_API_KEY is configured. Automated AI answers must be verbatim excerpts from approved knowledge; uncertain or invalid results are handed to a human. Without a key, the original deterministic matcher is used. The only supported conversation channel in this prototype is `web_demo`. WhatsApp Business, live phone calls, voice AI, mobile applications, payment actions, and production deployment are not connected or implemented.
 
 ## Run locally
 
@@ -48,7 +49,7 @@ uvicorn app.main:app --reload
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000). On first launch, create the business workspace. The API returns a workspace access token once; save it securely. The browser UI stores the token in local storage for this local prototype.
 
-By default, the SQLite database is created at `data/alam_automations.sqlite3`. Set `DATABASE_PATH` to change its location.
+By default, the SQLite database is created at `data/alam_automations.sqlite3`. Set `DATABASE_PATH` to change its location. To enable AI responses, set `OPENAI_API_KEY`; optionally set `OPENAI_MODEL` (defaults to `gpt-4o-mini`). Copy `.env.example` as a starting point, and keep real API keys out of Git.
 
 ### Run with Docker
 

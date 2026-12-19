@@ -15,7 +15,8 @@ client = TestClient(app)
 
 
 @pytest.fixture(autouse=True)
-def reset_database():
+def reset_database(monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     if TEST_DB.exists():
         TEST_DB.unlink()
     initialize_database()

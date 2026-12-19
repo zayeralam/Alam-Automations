@@ -95,9 +95,9 @@ Phone-call handling requires a business telephony arrangement that routes calls 
 
 ## 9. Current prototype boundary
 
-The current executable prototype provides a single-install workspace, hashed bearer-token authentication, owner-managed knowledge entries, a web-demo conversation inbox, deterministic keyword matching against approved knowledge, operator replies, and conversation resolution. SQLite persists the prototype data. The web UI and API are served by the same FastAPI process.
+The current executable prototype provides a single-install workspace, hashed bearer-token authentication, owner-managed knowledge entries, a web-demo conversation inbox, an optional OpenAI JSON-mode response engine, a deterministic keyword fallback, operator replies, and conversation resolution. SQLite persists the prototype data. The web UI and API are served by the same FastAPI process.
 
-The response matcher is deliberately not described as generative AI. It returns a selected approved knowledge entry only when its basic matching threshold is met; otherwise it flags the conversation for human handling. This baseline is suitable for local workflow testing only. It is not a substitute for semantic retrieval, model evaluation, robust identity, or production-grade policy enforcement.
+When OPENAI_API_KEY is configured, the AI engine receives only the current workspace's approved knowledge entries. It accepts an automated answer only when the model reports clear coverage, confidence is at least 0.75, and the proposed reply is an exact contiguous excerpt from an approved knowledge item's content. Invalid output, provider errors, unclear coverage, or lower confidence cause human handoff. Without the key, the deterministic keyword matcher remains active and applies the same 0.75 confidence handoff threshold. This conservative baseline is suitable for local workflow testing only. It is not a substitute for semantic retrieval, independent model evaluation, robust identity, or production-grade policy enforcement.
 
 The prototype has no WhatsApp webhook, WhatsApp outbound messaging, phone-call routing, speech recognition, speech synthesis, mobile client, payment workflow, production deployment, or production monitoring. The only supported conversation source is the local web demo.
 
