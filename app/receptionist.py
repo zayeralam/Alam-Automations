@@ -1,4 +1,7 @@
+import os
 import re
+
+from app.ai_engine import AIResult, generate_grounded_reply
 
 STOP_WORDS = {
     "a", "an", "and", "are", "as", "at", "be", "can", "do", "does", "for",
@@ -6,6 +9,11 @@ STOP_WORDS = {
     "our", "please", "the", "to", "we", "what", "when", "where", "which",
     "who", "with", "you", "your",
 }
+
+HANDOFF_REPLY = (
+    "I don't have a sufficiently clear, verified answer. "
+    "I've flagged this conversation for the business team."
+)
 
 
 def terms(value: str) -> set[str]:
@@ -15,18 +23,21 @@ def terms(value: str) -> set[str]:
     }
 
 
-def grounded_reply(message: str, knowledge_items: list[dict]) -> tuple[str, bool]:
-    """Return a verbatim knowledge-based response, or require a human.
-
-    This deliberately does not call an LLM. It is a deterministic MVP safety
-    baseline: it will not invent business facts when no clear match exists.
-    """
+def _deterministic_reply(
+    message: str,
+    knowledge_items: list[dict],
+) -> AIResult:
+    """Preserve the original deterministic matcher as the no-key fallback."""
     query_terms = terms(message)
     if not query_terms:
-        return (
-            "I don't have enough verified information to answer that. "
-            "I've flagged this conversation for the business team.",
-            True,
+        return AIResult(
+            reply=(
+                "I don't have enough verified information to answer that. "
+                "I've flagged this conversation for the business team."
+            ),
+            needs_human=True,
+            confidence=0.0,
+            reason="The message contains no searchable terms.",
         )
 
     ranked: list[tuple[int, dict]] = []
@@ -36,20 +47,42 @@ def grounded_reply(message: str, knowledge_items: list[dict]) -> tuple[str, bool
         ranked.append((overlap, item))
 
     if not ranked:
-        return (
-            "I don't have verified business information for that request. "
-            "I've flagged this conversation for the business team.",
-            True,
+        return AIResult(
+            reply=(
+                "I don't have verified business information for that request. "
+                "I've flagged this conversation for the business team."
+            ),
+            needs_human=True,
+            confidence=0.0,
+            reason="No approved knowledge items are available.",
         )
 
     ranked.sort(key=lambda pair: pair[0], reverse=True)
     score, best = ranked[0]
     threshold = 1 if len(query_terms) == 1 else 2
     if score < threshold or (len(ranked) > 1 and score == ranked[1][0]):
-        return (
-            "I don't have a sufficiently clear, verified answer. "
-            "I've flagged this conversation for the business team.",
-            True,
+        return AIResult(
+            reply=HANDOFF_REPLY,
+            needs_human=True,
+            confidence=0.0,
+            reason="The keyword match is weak or ambiguous.",
         )
 
-    return f"Here is the business information I can verify: {best['content']}", False
+    confidence = min(1.0, score / len(query_terms))
+    return AIResult(
+        reply=f"Here is the business information I can verify: {best['content']}",
+        needs_human=False,
+        confidence=confidence,
+        reason="A unique approved knowledge item matched the message keywords.",
+    )
+
+
+def grounded_reply(message: str, knowledge_items: list[dict]) -> AIResult:
+    """Use OpenAI when configured; otherwise retain deterministic matching.
+
+    A configured but unavailable or failing AI provider fails closed and
+    requests human assistance instead of silently using keyword matching.
+    """
+    if os.getenv("OPENAI_API_KEY"):
+        return generate_grounded_reply(message, knowledge_items)
+    return _deterministic_reply(message, knowledge_items)
