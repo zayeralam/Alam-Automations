@@ -159,19 +159,12 @@ def _execute_ai_actions(
     for action in appointment_actions:
         args = action.arguments
         if customer_id is None:
-            existing = db.execute(
-                "SELECT id FROM customers WHERE workspace_id = ? "
-                "AND name = ? COLLATE NOCASE ORDER BY id DESC LIMIT 1",
+            # Do not merge people based only on a shared display name.
+            cursor = db.execute(
+                "INSERT INTO customers(workspace_id, name) VALUES (?, ?)",
                 (workspace_id, customer_name),
-            ).fetchone()
-            if existing:
-                customer_id = existing["id"]
-            else:
-                cursor = db.execute(
-                    "INSERT INTO customers(workspace_id, name) VALUES (?, ?)",
-                    (workspace_id, customer_name),
-                )
-                customer_id = cursor.lastrowid
+            )
+            customer_id = cursor.lastrowid
 
         cursor = db.execute(
             "INSERT INTO appointments("
