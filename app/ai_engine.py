@@ -195,9 +195,19 @@ def generate_grounded_reply(
         and str(item.get("content", "")).strip()
     ]
     if not approved_items:
-        # Customer-capture and booking tools may still be useful when no
-        # knowledge entries exist, so do not short-circuit the model call.
-        pass
+        # Preserve the original no-knowledge fast handoff for ordinary
+        # questions, while still allowing explicit contact/booking actions.
+        has_contact_intent = (
+            re.search(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", message) is not None
+            or re.search(r"\\+?[0-9][0-9 ()-]{5,24}", message) is not None
+        )
+        has_booking_intent = re.search(
+            r"\\b(book|booking|appointment|schedule|callback|call me back)\\b",
+            message,
+            re.IGNORECASE,
+        ) is not None
+        if not (has_contact_intent or has_booking_intent):
+            return _handoff("No approved knowledge items are available.")
 
     try:
         openai_client = client if client is not None else _build_client()
