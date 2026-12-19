@@ -212,7 +212,7 @@ def test_operator_can_update_appointment_status_and_update_is_audited(monkeypatc
     created = client.post(
         "/api/conversations",
         headers=auth(token),
-        json={"customer_name": "Jordan", "message": "Book a consultation tomorrow at 3 PM."},
+        json={"customer_name": "Jordan", "message": "My phone number is +1 555 123 4567. Book a consultation tomorrow at 3 PM."},
     )
     appointment_id = client.get(
         "/api/appointments", headers=auth(token)
