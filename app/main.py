@@ -116,7 +116,7 @@ def _execute_ai_actions(
                 "ELSE ? END, updated_at = CURRENT_TIMESTAMP "
                 "WHERE id = ? AND workspace_id = ?",
                 (
-                    args["name"],
+                    args.get("name") or customer_name,
                     args.get("notes", ""),
                     args.get("notes", ""),
                     customer_id,
@@ -487,7 +487,11 @@ def create_conversation(
             "SELECT title, content FROM knowledge WHERE workspace_id = ?",
             (workspace["id"],),
         ).fetchall()
-        result = grounded_reply(message, [dict(item) for item in knowledge])
+        result = grounded_reply(
+            message,
+            [dict(item) for item in knowledge],
+            customer_name=customer_name,
+        )
         _execute_ai_actions(
             db,
             workspace["id"],
