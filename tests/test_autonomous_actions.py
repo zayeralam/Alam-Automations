@@ -200,6 +200,12 @@ def test_customer_capture_appointment_booking_and_audit_are_persisted(monkeypatc
     logged_payload = json.loads(appointment_log["payload_json"])
     assert logged_payload["appointment_id"] == appointment["id"]
     assert appointment_log["reason"]
+    customer_log = next(
+        item for item in audit_items
+        if item["action_name"] == "upsert_customer_profile"
+    )
+    customer_payload = json.loads(customer_log["payload_json"])
+    assert customer_payload["external_handle"] == "***4567"
 
 
 def test_operator_can_update_appointment_status_and_update_is_audited(monkeypatch):
