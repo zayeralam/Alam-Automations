@@ -130,7 +130,7 @@ def _execute_ai_actions(
                 (
                     workspace_id,
                     external_handle,
-                    args["name"],
+                    args.get("name") or customer_name,
                     args.get("notes", ""),
                 ),
             )
