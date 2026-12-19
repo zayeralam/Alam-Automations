@@ -24,8 +24,10 @@ app = FastAPI(
     version="0.1.0",
     description=(
         "An early, locally runnable business-receptionist MVP. "
-        "Customer responses use approved workspace knowledge, with human "
-        "handoff when the answer is uncertain."
+        "Customer responses use approved workspace knowledge through an "
+        "optional OpenAI engine or deterministic fallback, with human "
+        "handoff when the answer is uncertain. WhatsApp and telephony are "
+        "not connected."
     ),
     lifespan=lifespan,
 )
@@ -72,6 +74,8 @@ def setup(payload: SetupRequest):
 
     token = issue_token()
     with connect() as db:
+        # Serialize first-time setup attempts so concurrent requests cannot
+        # both observe an empty installation and create separate workspaces.
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT 1 FROM workspaces LIMIT 1").fetchone():
             raise HTTPException(
