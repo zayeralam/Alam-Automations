@@ -477,6 +477,19 @@ def create_conversation(
     if not customer_name or not message:
         raise HTTPException(status_code=422, detail="Customer name and message cannot be blank.")
     with connect() as db:
+        knowledge = db.execute(
+            "SELECT title, content FROM knowledge WHERE workspace_id = ?",
+            (workspace["id"],),
+        ).fetchall()
+
+    # Do not hold a SQLite write transaction open during the model request.
+    result = grounded_reply(
+        message,
+        [dict(item) for item in knowledge],
+        customer_name=customer_name,
+    )
+
+    with connect() as db:
         cursor = db.execute(
             "INSERT INTO conversations(workspace_id, customer_name, channel) "
             "VALUES (?, ?, 'web_demo')",
@@ -486,15 +499,6 @@ def create_conversation(
         db.execute(
             "INSERT INTO messages(conversation_id, sender, body) VALUES (?, 'customer', ?)",
             (conversation_id, message),
-        )
-        knowledge = db.execute(
-            "SELECT title, content FROM knowledge WHERE workspace_id = ?",
-            (workspace["id"],),
-        ).fetchall()
-        result = grounded_reply(
-            message,
-            [dict(item) for item in knowledge],
-            customer_name=customer_name,
         )
         _execute_ai_actions(
             db,
