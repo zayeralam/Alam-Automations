@@ -169,6 +169,44 @@ def _validated_tool_action(name: str, raw_arguments: str) -> ToolAction:
     return ToolAction(name=name, arguments=model.model_dump())
 
 
+def _action_matches_customer_message(action: ToolAction, message: str) -> bool:
+    message_lower = message.lower()
+    message_terms = set(re.findall(r"[a-z0-9]+", message_lower))
+
+    if action.name == "upsert_customer_profile":
+        handle = action.arguments["external_handle"].strip()
+        if "@" in handle:
+            return handle.lower() in message_lower
+        handle_digits = "".join(character for character in handle if character.isdigit())
+        message_digits = "".join(character for character in message if character.isdigit())
+        return len(handle_digits) >= 7 and handle_digits in message_digits
+
+    if action.name == "create_appointment_request":
+        if re.search(
+            r"\b(book|booking|appointment|schedule|callback|call me back)\b",
+            message_lower,
+        ) is None:
+            return False
+        service_name = action.arguments["service_name"].lower()
+        if service_name == "callback":
+            if "callback" not in message_lower and "call me back" not in message_lower:
+                return False
+        else:
+            generic_terms = {"appointment", "booking", "service", "request"}
+            service_terms = set(re.findall(r"[a-z0-9]+", service_name)) - generic_terms
+            if service_terms and not service_terms.issubset(message_terms):
+                return False
+
+        time_terms = [
+            term
+            for term in re.findall(r"[a-z0-9]+", action.arguments["preferred_time"].lower())
+            if term not in {"at", "on", "the", "around", "by", "in"}
+        ]
+        return bool(time_terms) and all(term in message_terms for term in time_terms)
+
+    return False
+
+
 def generate_grounded_reply(
     message: str,
     knowledge_items: list[dict[str, Any]],
@@ -273,6 +311,10 @@ def generate_grounded_reply(
             action_names = [action.name for action in actions]
             if len(actions) > 2 or len(set(action_names)) != len(action_names):
                 return _handoff("The AI returned duplicate or excessive action requests.")
+            if any(not _action_matches_customer_message(action, message) for action in actions):
+                return _handoff(
+                    "An AI action contained contact or booking details not explicitly present in the customer message."
+                )
             reply = assistant_message.content
             if not isinstance(reply, str) or not reply.strip():
                 names = {action.name for action in actions}
