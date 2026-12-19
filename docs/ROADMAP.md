@@ -16,6 +16,9 @@ This roadmap describes delivery gates, not promised dates. Work advances when th
 - [x] Add conversation inbox operations, operator replies, and human-handoff state.
 - [x] Add API tests and an application CI workflow.
 - [x] Add Docker and Docker Compose configuration.
+- [x] Add schema-validated AI proposals for customer capture and appointment/callback requests.
+- [x] Add workspace-scoped customer, appointment, and audit-log persistence and operator APIs.
+- [x] Add operator views for appointment requests and AI action audit history.
 
 **Exit status:** A local prototype can be run and exercised. It is not a production SaaS and has no live external channel integrations.
 

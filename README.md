@@ -15,6 +15,10 @@ The first executable milestone is a locally runnable web inbox prototype:
 - An optional OpenAI JSON-mode response engine that answers only with exact excerpts from approved workspace knowledge.
 - A deterministic keyword-matcher fallback when OPENAI_API_KEY is not configured.
 - Confidence scoring and automatic human handoff when confidence is below 0.75, knowledge coverage is unclear, or the AI provider fails.
+- AI-assisted customer profile capture when a customer explicitly shares an email address or phone number.
+- AI-assisted appointment and callback requests, stored as pending until an operator confirms or cancels them.
+- Workspace-scoped audit records for each executed AI action and operator appointment-status update.
+- Operator views for appointments and AI audit logs alongside conversations.
 - Operator replies and conversation resolution.
 - Status filtering and bounded pagination for the conversation inbox API.
 - SQLite persistence.
@@ -72,6 +76,10 @@ Interactive API documentation is available at `/docs`.
 - `GET /api/conversations` — list conversations; supports optional `status`, `limit` (1–100, default 50), and `offset` (default 0) query parameters.
 - `POST /api/conversations` — create a web-demo conversation.
 - `GET /api/conversations/{id}` — read a conversation and its messages.
+- `GET /api/customers` — list captured customer profiles; supports bounded `limit` and `offset`.
+- `GET /api/appointments` — list appointment/callback requests; supports optional `status` (`pending`, `confirmed`, `cancelled`), `limit`, and `offset`.
+- `PATCH /api/appointments/{id}` — set an appointment request status to `pending`, `confirmed`, or `cancelled`.
+- `GET /api/audit-logs` — list workspace-scoped action audit entries; supports bounded `limit` and `offset`.
 - `POST /api/conversations/{id}/reply` — add an operator reply.
 - `POST /api/conversations/{id}/resolve` — resolve a conversation.
 - `POST /api/conversations/{id}/reopen` — reopen a resolved conversation.
@@ -87,7 +95,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-The tests cover workspace setup and authentication, grounded response behavior, human handoff, operator replies, resolution, knowledge access, conversation status filters, pagination boundaries, and filtered result counts.
+The tests cover workspace setup and authentication, grounded response behavior, human handoff, operator replies, resolution, knowledge access, conversation status filters, pagination boundaries, validated mocked OpenAI tool calls, customer capture, appointment requests, audit-log creation, and the new authenticated APIs.
 
 ## Product and engineering documents
 

@@ -85,6 +85,109 @@ async function loadConversations() {
   }
 }
 
+let activeSection = "conversations";
+
+function setActiveSection(section) {
+  activeSection = section;
+  $("#inbox-layout").classList.toggle("hidden", section !== "conversations");
+  $("#records-panel").classList.toggle("hidden", section === "conversations");
+  $("#page-title").textContent = section === "appointments" ? "Appointments" : section === "audit" ? "AI audit logs" : "Conversations";
+  $("#page-description").textContent = section === "appointments"
+    ? "Review appointment and callback requests. Confirmations are always an operator decision."
+    : section === "audit"
+      ? "Inspect the actions the assistant requested and the application executed."
+      : "Review incoming requests and take over whenever the assistant needs help.";
+  document.querySelectorAll("[data-section]").forEach((button) => {
+    button.classList.toggle("active", button.dataset.section === section);
+  });
+}
+
+function renderRecordTable(headers, rows, emptyMessage) {
+  if (!rows.length) return `<div class="empty">${escapeHtml(emptyMessage)}</div>`;
+  return `
+    <div class="records-table-wrap"><table class="records-table">
+      <thead><tr>${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join("")}</tr></thead>
+      <tbody>${rows.join("")}</tbody>
+    </table></div>`;
+}
+
+async function loadAppointments() {
+  const data = await request("/appointments?limit=100");
+  const holder = $("#records-panel");
+  const rows = data.items.map((item) => `
+    <tr>
+      <td><strong>#${item.id}</strong><span class="table-sub">Conversation #${item.conversation_id}</span></td>
+      <td>${escapeHtml(item.customer_name || "Customer")}</td>
+      <td>${escapeHtml(item.service_name)}</td>
+      <td>${escapeHtml(item.preferred_time)}</td>
+      <td><span class="pill ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span></td>
+      <td>
+        <div class="status-editor">
+          <select data-status-for="${item.id}" aria-label="New status for appointment ${item.id}">
+            <option value="pending" ${item.status === "pending" ? "selected" : ""}>Pending</option>
+            <option value="confirmed" ${item.status === "confirmed" ? "selected" : ""}>Confirmed</option>
+            <option value="cancelled" ${item.status === "cancelled" ? "selected" : ""}>Cancelled</option>
+          </select>
+          <button class="secondary" type="button" data-save-status="${item.id}">Save</button>
+        </div>
+      </td>
+    </tr>`);
+  holder.innerHTML = `
+    <div class="records-heading"><div><strong>Appointment requests</strong><p class="muted small">${data.pagination.total_count} total · newest first</p></div><button class="secondary" id="refresh-records" type="button">Refresh</button></div>
+    ${renderRecordTable(["Request", "Customer", "Service", "Preferred time", "Status", "Update"], rows, "No appointment requests have been captured yet.")}
+  `;
+  $("#refresh-records").addEventListener("click", () => loadAppointments().catch((error) => notify(error.message)));
+  holder.querySelectorAll("[data-save-status]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const id = button.dataset.saveStatus;
+      const status = holder.querySelector(`[data-status-for="${id}"]`).value;
+      try {
+        await request(`/appointments/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ status })
+        });
+        await loadAppointments();
+        notify("Appointment status updated and audit logged.");
+      } catch (error) {
+        notify(error.message);
+      }
+    });
+  });
+}
+
+async function loadAuditLogs() {
+  const data = await request("/audit-logs?limit=100");
+  const rows = data.items.map((item) => {
+    let payload = item.payload_json;
+    try { payload = JSON.stringify(JSON.parse(item.payload_json), null, 2); } catch (_) {}
+    return `
+      <tr>
+        <td><strong>${escapeHtml(item.action_name)}</strong><span class="table-sub">${item.conversation_id ? `Conversation #${item.conversation_id}` : "Workspace action"}</span></td>
+        <td><code class="audit-payload">${escapeHtml(payload)}</code></td>
+        <td>${escapeHtml(item.reason)}</td>
+        <td>${escapeHtml(item.created_at)}</td>
+      </tr>`;
+  });
+  $("#records-panel").innerHTML = `
+    <div class="records-heading"><div><strong>Action history</strong><p class="muted small">${data.pagination.total_count} total · newest first</p></div><button class="secondary" id="refresh-records" type="button">Refresh</button></div>
+    ${renderRecordTable(["Action", "Payload", "Reason", "Created"], rows, "No autonomous or operator actions have been logged yet.")}
+  `;
+  $("#refresh-records").addEventListener("click", () => loadAuditLogs().catch((error) => notify(error.message)));
+}
+
+$("#conversations-nav").addEventListener("click", () => {
+  setActiveSection("conversations");
+  loadConversations().catch((error) => notify(error.message));
+});
+$("#appointments-nav").addEventListener("click", async () => {
+  setActiveSection("appointments");
+  try { await loadAppointments(); } catch (error) { notify(error.message); }
+});
+$("#audit-nav").addEventListener("click", async () => {
+  setActiveSection("audit");
+  try { await loadAuditLogs(); } catch (error) { notify(error.message); }
+});
+
 function renderEmptyChat() {
   $("#chat-panel").innerHTML = '<div class="empty chat-empty"><div class="empty-icon">✳</div><strong>Select a conversation</strong><span class="muted">Customer messages will appear here.</span></div>';
 }
