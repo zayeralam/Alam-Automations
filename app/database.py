@@ -119,4 +119,3 @@ def initialize_database() -> None:
                 ON audit_logs(conversation_id);
             """
         )
-        )
