@@ -198,11 +198,11 @@ def generate_grounded_reply(
         # Preserve the original no-knowledge fast handoff for ordinary
         # questions, while still allowing explicit contact/booking actions.
         has_contact_intent = (
-            re.search(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", message) is not None
-            or re.search(r"\\+?[0-9][0-9 ()-]{5,24}", message) is not None
+            re.search(r"[^@\s]+@[^@\s]+\.[^@\s]+", message) is not None
+            or re.search(r"\+?[0-9][0-9 ()-]{5,24}", message) is not None
         )
         has_booking_intent = re.search(
-            r"\\b(book|booking|appointment|schedule|callback|call me back)\\b",
+            r"\b(book|booking|appointment|schedule|callback|call me back)\b",
             message,
             re.IGNORECASE,
         ) is not None
