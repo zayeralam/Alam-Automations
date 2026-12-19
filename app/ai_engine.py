@@ -98,8 +98,13 @@ def generate_grounded_reply(
                         "(number from 0.0 to 1.0), covered (boolean), and "
                         "reason (short string). Confidence must reflect how "
                         "directly the approved knowledge supports the complete "
-                        "answer. For covered=false, reply with a brief statement "
-                        "that a team member will help; do not guess."
+                        "answer. When covered=true, reply must be copied "
+                        "verbatim as one contiguous excerpt from an approved "
+                        "knowledge item's content. Do not paraphrase or add "
+                        "anything. If no suitable exact excerpt exists, set "
+                        "covered=false and needs_human=true. For covered=false, "
+                        "reply with a brief statement that a team member will "
+                        "help; do not guess."
                     ),
                 },
                 {
@@ -151,6 +156,11 @@ def generate_grounded_reply(
         if confidence_value < CONFIDENCE_THRESHOLD:
             return _handoff(
                 f"Confidence below {CONFIDENCE_THRESHOLD:.2f}: {reason}",
+                confidence_value,
+            )
+        if not any(reply.strip() in item["content"] for item in approved_items):
+            return _handoff(
+                "The generated answer was not an exact excerpt from approved knowledge.",
                 confidence_value,
             )
 
