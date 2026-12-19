@@ -24,8 +24,8 @@ app = FastAPI(
     version="0.1.0",
     description=(
         "An early, locally runnable business-receptionist MVP. "
-        "The current assistant is deterministic and knowledge-grounded; "
-        "live AI, WhatsApp, and telephony providers are not connected."
+        "Customer responses use approved workspace knowledge, with human "
+        "handoff when the answer is uncertain."
     ),
     lifespan=lifespan,
 )
@@ -72,8 +72,6 @@ def setup(payload: SetupRequest):
 
     token = issue_token()
     with connect() as db:
-        # Serialize first-time setup attempts so concurrent requests cannot
-        # both observe an empty installation and create separate workspaces.
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT 1 FROM workspaces LIMIT 1").fetchone():
             raise HTTPException(
@@ -217,12 +215,12 @@ def create_conversation(
             "SELECT title, content FROM knowledge WHERE workspace_id = ?",
             (workspace["id"],),
         ).fetchall()
-        reply, needs_human = grounded_reply(message, [dict(item) for item in knowledge])
+        result = grounded_reply(message, [dict(item) for item in knowledge])
         db.execute(
             "INSERT INTO messages(conversation_id, sender, body) VALUES (?, 'assistant', ?)",
-            (conversation_id, reply),
+            (result.reply, conversation_id),
         )
-        status = "needs_human" if needs_human else "open"
+        status = "needs_human" if result.needs_human else "open"
         db.execute(
             "UPDATE conversations SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
             (status, conversation_id),
