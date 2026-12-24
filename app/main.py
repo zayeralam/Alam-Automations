@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
@@ -480,11 +481,15 @@ def daily_insights(workspace=Depends(authenticated_workspace)):
     with connect() as db:
         conversation_metrics = db.execute(
             "SELECT COUNT(*) AS total, "
-            "SUM(CASE WHEN status = 'needs_human' THEN 1 ELSE 0 END) AS needs_human, "
             "SUM(CASE WHEN status = 'resolved' THEN 1 ELSE 0 END) AS resolved "
             "FROM conversations WHERE workspace_id = ?",
             (workspace_id,),
         ).fetchone()
+        handoff_count = db.execute(
+            "SELECT COUNT(DISTINCT conversation_id) FROM audit_logs "
+            "WHERE workspace_id = ? AND action_name = 'conversation_handoff'",
+            (workspace_id,),
+        ).fetchone()[0]
         appointment_metrics = db.execute(
             "SELECT SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending, "
             "SUM(CASE WHEN status = 'confirmed' THEN 1 ELSE 0 END) AS confirmed "
@@ -527,15 +532,13 @@ def daily_insights(workspace=Depends(authenticated_workspace)):
             break
 
     return {
-        "generated_at": __import__("datetime").datetime.now(
-            __import__("datetime").timezone.utc
-        ).isoformat(),
+        "generated_at": datetime.now(timezone.utc).isoformat(),
         "conversations": {
             "total": conversation_metrics["total"] or 0,
             # The current MVP only resolves conversations through the operator action.
             "auto_resolved": 0,
             "operator_resolved": conversation_metrics["resolved"] or 0,
-            "needs_human": conversation_metrics["needs_human"] or 0,
+            "needs_human": handoff_count or 0,
         },
         "appointments": {
             "pending": appointment_metrics["pending"] or 0,
