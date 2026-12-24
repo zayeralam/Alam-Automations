@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 from app.database import connect, initialize_database
+from app.customer_memory import update_customer_memory
 from app.receptionist import grounded_reply
 from app.security import authenticated_workspace, hash_token, issue_token
 from app.whatsapp import router as whatsapp_router
@@ -49,6 +50,7 @@ class KnowledgeRequest(BaseModel):
 class ConversationRequest(BaseModel):
     customer_name: str = Field(min_length=1, max_length=120)
     message: str = Field(min_length=1, max_length=4000)
+    customer_id: int | None = Field(default=None, gt=0)
 
 
 class ReplyRequest(BaseModel):
@@ -91,7 +93,7 @@ def _execute_ai_actions(
     from app.ai_engine import ToolAction
 
     if not actions:
-        return
+        return None
     if any(not isinstance(action, ToolAction) for action in actions):
         raise ValueError("Unvalidated AI action reached the execution layer.")
 
@@ -198,6 +200,7 @@ def _execute_ai_actions(
             audit_payload,
             args["reason"],
         )
+    return customer_id
 
 
 @app.get("/")
@@ -471,6 +474,81 @@ def list_audit_logs(
     }
 
 
+@app.get("/api/insights/daily")
+def daily_insights(workspace=Depends(authenticated_workspace)):
+    workspace_id = workspace["id"]
+    with connect() as db:
+        conversation_metrics = db.execute(
+            "SELECT COUNT(*) AS total, "
+            "SUM(CASE WHEN status = 'needs_human' THEN 1 ELSE 0 END) AS needs_human, "
+            "SUM(CASE WHEN status = 'resolved' THEN 1 ELSE 0 END) AS resolved "
+            "FROM conversations WHERE workspace_id = ?",
+            (workspace_id,),
+        ).fetchone()
+        appointment_metrics = db.execute(
+            "SELECT SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending, "
+            "SUM(CASE WHEN status = 'confirmed' THEN 1 ELSE 0 END) AS confirmed "
+            "FROM appointments WHERE workspace_id = ?",
+            (workspace_id,),
+        ).fetchone()
+        handoff_rows = db.execute(
+            "SELECT reason, COUNT(*) AS occurrences FROM audit_logs "
+            "WHERE workspace_id = ? AND action_name = 'conversation_handoff' "
+            "GROUP BY reason ORDER BY occurrences DESC, reason LIMIT 5",
+            (workspace_id,),
+        ).fetchall()
+        operator_replies = db.execute(
+            "SELECT m.body, m.conversation_id, c.customer_name, m.created_at "
+            "FROM messages m JOIN conversations c ON c.id = m.conversation_id "
+            "WHERE c.workspace_id = ? AND m.sender = 'operator' "
+            "ORDER BY m.id DESC LIMIT 10",
+            (workspace_id,),
+        ).fetchall()
+
+    suggestions = []
+    seen_replies = set()
+    for row in operator_replies:
+        body = " ".join(row["body"].split())
+        normalized = body.casefold()
+        if not body or normalized in seen_replies:
+            continue
+        seen_replies.add(normalized)
+        words = body.split()
+        title = " ".join(words[:6]).strip(" .,:;!?") or "Operator response"
+        suggestions.append({
+            "suggested_title": title[:80],
+            "suggested_content": body[:1000],
+            "source_conversation_id": row["conversation_id"],
+            "customer_name": row["customer_name"],
+            "created_at": row["created_at"],
+            "status": "needs_owner_review",
+        })
+        if len(suggestions) == 5:
+            break
+
+    return {
+        "generated_at": __import__("datetime").datetime.now(
+            __import__("datetime").timezone.utc
+        ).isoformat(),
+        "conversations": {
+            "total": conversation_metrics["total"] or 0,
+            # The current MVP only resolves conversations through the operator action.
+            "auto_resolved": 0,
+            "operator_resolved": conversation_metrics["resolved"] or 0,
+            "needs_human": conversation_metrics["needs_human"] or 0,
+        },
+        "appointments": {
+            "pending": appointment_metrics["pending"] or 0,
+            "confirmed": appointment_metrics["confirmed"] or 0,
+        },
+        "top_handoff_reasons": [
+            {"reason": row["reason"], "count": row["occurrences"]}
+            for row in handoff_rows
+        ],
+        "suggested_knowledge_additions": suggestions,
+    }
+
+
 @app.post("/api/conversations", status_code=201)
 def create_conversation(
     payload: ConversationRequest,
@@ -479,37 +557,55 @@ def create_conversation(
     customer_name, message = payload.customer_name.strip(), payload.message.strip()
     if not customer_name or not message:
         raise HTTPException(status_code=422, detail="Customer name and message cannot be blank.")
+    customer = None
     with connect() as db:
         knowledge = db.execute(
             "SELECT title, content FROM knowledge WHERE workspace_id = ?",
             (workspace["id"],),
         ).fetchall()
+        if payload.customer_id is not None:
+            customer = db.execute(
+                "SELECT id, memory_summary FROM customers "
+                "WHERE id = ? AND workspace_id = ?",
+                (payload.customer_id, workspace["id"]),
+            ).fetchone()
+            if customer is None:
+                raise HTTPException(status_code=404, detail="Customer not found.")
+    context_items = [dict(item) for item in knowledge]
+    if customer and customer["memory_summary"]:
+        context_items.append({"_customer_memory": customer["memory_summary"]})
 
     # Do not hold a SQLite write transaction open during the model request.
     result = grounded_reply(
         message,
-        [dict(item) for item in knowledge],
+        context_items,
         customer_name=customer_name,
     )
 
     with connect() as db:
         cursor = db.execute(
-            "INSERT INTO conversations(workspace_id, customer_name, channel) "
-            "VALUES (?, ?, 'web_demo')",
-            (workspace["id"], customer_name),
+            "INSERT INTO conversations(workspace_id, customer_name, channel, customer_id) "
+            "VALUES (?, ?, 'web_demo', ?)",
+            (workspace["id"], customer_name, customer["id"] if customer else None),
         )
         conversation_id = cursor.lastrowid
         db.execute(
             "INSERT INTO messages(conversation_id, sender, body) VALUES (?, 'customer', ?)",
             (conversation_id, message),
         )
-        _execute_ai_actions(
+        action_customer_id = _execute_ai_actions(
             db,
             workspace["id"],
             conversation_id,
             customer_name,
             result.actions,
         )
+        linked_customer_id = action_customer_id or (customer["id"] if customer else None)
+        if linked_customer_id:
+            db.execute(
+                "UPDATE conversations SET customer_id = ? WHERE id = ? AND workspace_id = ?",
+                (linked_customer_id, conversation_id, workspace["id"]),
+            )
         db.execute(
             "INSERT INTO messages(conversation_id, sender, body) VALUES (?, 'assistant', ?)",
             (conversation_id, result.reply),
@@ -519,6 +615,15 @@ def create_conversation(
             "UPDATE conversations SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
             (status, conversation_id),
         )
+        if result.needs_human:
+            _write_audit_log(
+                db,
+                workspace["id"],
+                conversation_id,
+                "conversation_handoff",
+                {"confidence": result.confidence},
+                result.reason or "The receptionist requested human assistance.",
+            )
         return conversation_payload(db, conversation_id, workspace["id"])
 
 
@@ -557,11 +662,23 @@ def resolve_conversation(
 ):
     with connect() as db:
         conversation_payload(db, conversation_id, workspace["id"])
+        conversation = db.execute(
+            "SELECT customer_id, customer_name FROM conversations "
+            "WHERE id = ? AND workspace_id = ?",
+            (conversation_id, workspace["id"]),
+        ).fetchone()
         db.execute(
             "UPDATE conversations SET status = 'resolved', updated_at = CURRENT_TIMESTAMP "
-            "WHERE id = ?",
-            (conversation_id,),
+            "WHERE id = ? AND workspace_id = ?",
+            (conversation_id, workspace["id"]),
         )
+        if conversation["customer_id"] is not None:
+            update_customer_memory(
+                db,
+                workspace["id"],
+                conversation["customer_id"],
+                conversation["customer_name"],
+            )
         return conversation_payload(db, conversation_id, workspace["id"])
 
 
