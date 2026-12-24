@@ -32,6 +32,10 @@ app = FastAPI(
 )
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
+from app.whatsapp import router as whatsapp_router
+
+app.include_router(whatsapp_router)
+
 
 class SetupRequest(BaseModel):
     business_name: str = Field(min_length=1, max_length=120)
