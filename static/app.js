@@ -91,12 +91,14 @@ function setActiveSection(section) {
   activeSection = section;
   $("#inbox-layout").classList.toggle("hidden", section !== "conversations");
   $("#records-panel").classList.toggle("hidden", section === "conversations");
-  $("#page-title").textContent = section === "appointments" ? "Appointments" : section === "audit" ? "AI audit logs" : "Conversations";
+  $("#page-title").textContent = section === "appointments" ? "Appointments" : section === "audit" ? "AI audit logs" : section === "insights" ? "Daily Briefing" : "Conversations";
   $("#page-description").textContent = section === "appointments"
     ? "Review appointment and callback requests. Confirmations are always an operator decision."
     : section === "audit"
       ? "Inspect the actions the assistant requested and the application executed."
-      : "Review incoming requests and take over whenever the assistant needs help.";
+      : section === "insights"
+        ? "A workspace-level view of conversations, handoffs, appointments, and knowledge gaps."
+        : "Review incoming requests and take over whenever the assistant needs help.";
   document.querySelectorAll("[data-section]").forEach((button) => {
     button.classList.toggle("active", button.dataset.section === section);
   });
@@ -155,6 +157,33 @@ async function loadAppointments() {
   });
 }
 
+async function loadDailyBriefing() {
+  const data = await request("/insights/daily");
+  const holder = $("#records-panel");
+  const metrics = [
+    ["Conversations", data.conversations.total],
+    ["Auto-resolved", data.conversations.auto_resolved],
+    ["Needs human", data.conversations.needs_human],
+    ["Pending appointments", data.appointments.pending],
+    ["Confirmed appointments", data.appointments.confirmed]
+  ];
+  const metricCards = metrics.map(([label, value]) =>
+    '<article class="insight-card"><span>' + escapeHtml(label) + '</span><strong>' + (Number(value) || 0) + '</strong></article>'
+  ).join("");
+  const handoffRows = data.top_handoff_reasons.map((item) =>
+    '<tr><td>' + escapeHtml(item.reason) + '</td><td>' + (Number(item.count) || 0) + '</td></tr>'
+  );
+  const suggestionRows = data.suggested_knowledge_additions.map((item) =>
+    '<tr><td><strong>' + escapeHtml(item.suggested_title) + '</strong><span class="table-sub">Conversation #' + item.source_conversation_id + ' · ' + escapeHtml(item.customer_name) + '</span></td><td>' + escapeHtml(item.suggested_content) + '</td><td><span class="pill pending">Owner review</span></td></tr>'
+  );
+  holder.innerHTML =
+    '<div class="records-heading"><div><strong>Daily Briefing</strong><p class="muted small">Generated ' + escapeHtml(new Date(data.generated_at).toLocaleString()) + '</p></div><button class="secondary" id="refresh-records" type="button">Refresh</button></div>' +
+    '<div class="insight-grid">' + metricCards + '</div>' +
+    '<div class="insight-section"><h2>Top handoff reasons</h2>' + renderRecordTable(["Reason", "Occurrences"], handoffRows, "No handoff reasons have been recorded yet.") + '</div>' +
+    '<div class="insight-section"><h2>Suggested knowledge additions</h2><p class="muted small">Suggestions are based on operator replies. Review and approve them before adding them to business knowledge.</p>' + renderRecordTable(["Suggested topic", "Operator reply to review", "Status"], suggestionRows, "Operator replies will appear here as possible knowledge additions.") + '</div>' +
+    '<p class="muted small">Operator-resolved conversations: ' + (Number(data.conversations.operator_resolved) || 0) + '. Automatic resolution is not enabled in this MVP.</p>';
+  $("#refresh-records").addEventListener("click", () => loadDailyBriefing().catch((error) => notify(error.message)));
+}
 async function loadAuditLogs() {
   const data = await request("/audit-logs?limit=100");
   const rows = data.items.map((item) => {
@@ -182,6 +211,10 @@ $("#conversations-nav").addEventListener("click", () => {
 $("#appointments-nav").addEventListener("click", async () => {
   setActiveSection("appointments");
   try { await loadAppointments(); } catch (error) { notify(error.message); }
+});
+$("#insights-nav").addEventListener("click", async () => {
+  setActiveSection("insights");
+  try { await loadDailyBriefing(); } catch (error) { notify(error.message); }
 });
 $("#audit-nav").addEventListener("click", async () => {
   setActiveSection("audit");
