@@ -72,6 +72,7 @@
     <form id="conversation-form" class="dialog-form">
       <div class="dialog-heading"><div><p class="eyebrow">INBOX DEMO</p><h2>Start a test conversation</h2></div><button class="icon-button" type="button" data-close="new-dialog" aria-label="Close">×</button></div>
       <label>Customer name<input name="customer_name" required maxlength="120" placeholder="Alex"></label>
+      <label>Existing customer (optional)<select name="customer_id" id="existing-customer"><option value="">New customer / not linked</option></select></label>
       <label>Customer message<textarea name="message" required maxlength="4000" rows="4" placeholder="Do you offer weekend appointments?"></textarea></label>
       <p id="conversation-error" class="error" role="alert"></p>
       <button class="primary" type="submit">Send test message</button>
