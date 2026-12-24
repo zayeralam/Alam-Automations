@@ -120,6 +120,7 @@ def initialize_database() -> None:
                 external_handle TEXT,
                 name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 120),
                 notes TEXT NOT NULL DEFAULT '' CHECK(length(notes) <= 2000),
+                memory_summary TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
