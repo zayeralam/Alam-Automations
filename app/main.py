@@ -663,6 +663,8 @@ def resolve_conversation(
     conversation_id: int,
     workspace=Depends(authenticated_workspace),
 ):
+    customer_id = None
+    customer_name = ""
     with connect() as db:
         conversation_payload(db, conversation_id, workspace["id"])
         conversation = db.execute(
@@ -670,19 +672,25 @@ def resolve_conversation(
             "WHERE id = ? AND workspace_id = ?",
             (conversation_id, workspace["id"]),
         ).fetchone()
+        customer_id = conversation["customer_id"]
+        customer_name = conversation["customer_name"]
         db.execute(
             "UPDATE conversations SET status = 'resolved', updated_at = CURRENT_TIMESTAMP "
             "WHERE id = ? AND workspace_id = ?",
             (conversation_id, workspace["id"]),
         )
-        if conversation["customer_id"] is not None:
+        payload = conversation_payload(db, conversation_id, workspace["id"])
+
+    # Summarization can call an AI provider; never hold a SQLite write lock over it.
+    if customer_id is not None:
+        with connect() as db:
             update_customer_memory(
                 db,
                 workspace["id"],
-                conversation["customer_id"],
-                conversation["customer_name"],
+                customer_id,
+                customer_name,
             )
-        return conversation_payload(db, conversation_id, workspace["id"])
+    return payload
 
 
 @app.post("/api/conversations/{conversation_id}/reopen")
