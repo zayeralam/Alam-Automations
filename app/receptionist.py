@@ -107,6 +107,6 @@ def grounded_reply(
             message,
             approved_knowledge,
             customer_name=customer_name,
-            customer_memory="\\n".join(memory_items),
+            customer_memory="\n".join(memory_items),
         )
     return _deterministic_reply(message, approved_knowledge)
