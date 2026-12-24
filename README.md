@@ -25,7 +25,7 @@ The first executable milestone is a locally runnable web inbox prototype:
 - Docker Compose configuration.
 - Automated API tests in GitHub Actions.
 
-**Important:** the receptionist uses the OpenAI API only when OPENAI_API_KEY is configured. Automated AI answers must be verbatim excerpts from approved knowledge; uncertain or invalid results are handed to a human. Without a key, the original deterministic matcher is used. The only supported conversation channel in this prototype is `web_demo`. WhatsApp Business, live phone calls, voice AI, mobile applications, payment actions, and production deployment are not connected or implemented.
+**Important:** the receptionist uses the OpenAI API only when OPENAI_API_KEY is configured. Automated AI answers must be verbatim excerpts from approved knowledge; uncertain or invalid results are handed to a human. Without a key, the original deterministic matcher is used. Supported conversation channels are `web_demo` and an initial WhatsApp Cloud API text-message adapter. WhatsApp requires the webhook and workspace environment variables below. Live phone calls, voice AI, mobile applications, payment actions, and production deployment are not implemented.
 
 ## Run locally
 
@@ -53,13 +53,18 @@ uvicorn app.main:app --reload
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000). On first launch, create the business workspace. The API returns a workspace access token once; save it securely. The browser UI stores the token in local storage for this local prototype.
 
-By default, the SQLite database is created at `data/alam_automations.sqlite3`. Set `DATABASE_PATH` to change its location. To enable AI responses, set `OPENAI_API_KEY`; optionally set `OPENAI_MODEL` (defaults to `gpt-4o-mini`). Copy `.env.example` as a starting point, and keep real API keys out of Git.
+By default, the SQLite database is created at `data/alam_automations.sqlite3`. Set `DATABASE_PATH` to change its location. To enable AI responses, set `OPENAI_API_KEY`; optionally set `OPENAI_MODEL` (defaults to `gpt-4o-mini`). Copy `.env.example` as a starting point, load the values into the application process, and keep real API keys out of Git. Existing SQLite installations are migrated automatically to permit the WhatsApp channel while preserving web-demo conversations and messages.
 
 ### Run with Docker
 
+Copy `.env.example` to `.env`, fill in the WhatsApp values you intend to use, then run:
+
 ```bash
+cp .env.example .env
 docker compose up --build
 ```
+
+On Windows PowerShell, use `Copy-Item .env.example .env` instead of `cp`. Docker Compose passes the WhatsApp variables from `.env` into the application container.
 
 The application is available at [http://localhost:8000](http://localhost:8000). Docker Compose stores SQLite data in the named `alam_data` volume.
 
@@ -75,6 +80,8 @@ Interactive API documentation is available at `/docs`.
 - `DELETE /api/knowledge/{id}` — delete a knowledge item.
 - `GET /api/conversations` — list conversations; supports optional `status`, `limit` (1–100, default 50), and `offset` (default 0) query parameters.
 - `POST /api/conversations` — create a web-demo conversation.
+- `GET /api/webhooks/whatsapp` — Meta webhook verification; requires `WHATSAPP_VERIFY_TOKEN`.
+- `POST /api/webhooks/whatsapp` — receive WhatsApp Cloud API text messages; validates `X-Hub-Signature-256` when `WHATSAPP_APP_SECRET` is configured.
 - `GET /api/conversations/{id}` — read a conversation and its messages.
 - `GET /api/customers` — list captured customer profiles; supports bounded `limit` and `offset`.
 - `GET /api/appointments` — list appointment/callback requests; supports optional `status` (`pending`, `confirmed`, `cancelled`), `limit`, and `offset`.
@@ -86,7 +93,7 @@ Interactive API documentation is available at `/docs`.
 
 The conversation-list response includes `items` and a `pagination` object containing `limit`, `offset`, `total_count`, and `has_more`. Status filtering and pagination are applied within the authenticated workspace.
 
-All endpoints except health and initial setup require `Authorization: Bearer <workspace-token>`.
+All workspace API endpoints except health, initial setup, and the two Meta webhook routes require `Authorization: Bearer <workspace-token>`. The WhatsApp webhook is instead authenticated with the Meta verify token (GET) and, when configured, the app-secret HMAC signature (POST).
 
 ## Test suite
 
@@ -95,7 +102,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-The tests cover workspace setup and authentication, grounded response behavior, human handoff, operator replies, resolution, knowledge access, conversation status filters, pagination boundaries, validated mocked OpenAI tool calls, customer capture, appointment requests, audit-log creation, and the new authenticated APIs.
+The tests cover workspace setup and authentication, grounded response behavior, human handoff, operator replies, resolution, knowledge access, conversation status filters, pagination boundaries, validated mocked OpenAI tool calls, customer capture, appointment requests, audit-log creation, authenticated APIs, WhatsApp challenge verification, valid and invalid webhook signatures, message deduplication, open-conversation reuse, schema migration, and mocked outbound messaging.
 
 ## Product and engineering documents
 
@@ -110,7 +117,7 @@ The tests cover workspace setup and authentication, grounded response behavior, 
 
 This repository is an early MVP foundation, not a production-ready multi-tenant SaaS. Before handling real customer data or business traffic, the product still needs hardened identity and session management, multi-tenant administration, migrations and backup/restore, rate limiting, audit logging, monitoring, privacy and retention controls, a security review, and operational deployment.
 
-Live WhatsApp messaging requires authorized WhatsApp Business Platform credentials and webhook configuration. Business calling requires a supported telephony provider and routing arrangement. Those integrations must be implemented and tested against real provider sandboxes before they can be called connected.
+The WhatsApp adapter accepts inbound text messages, reuses an open conversation for the same workspace and sender, invokes the existing grounded receptionist, and sends only approved replies through the official Graph API. Human-handoff results are never sent as automated replies. Configure `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and `WHATSAPP_WORKSPACE_ID` in the server environment. Set the Meta callback URL to `https://YOUR_HOST/api/webhooks/whatsapp` and subscribe the WhatsApp Business Account to the `messages` field. The app secret is strongly recommended and, when present, is enforced for every POST. The current adapter handles text messages only; media, delivery receipts, template messaging, queued retries, and production-grade webhook outbox processing are not implemented. Configure HTTPS and follow Meta's opt-in and customer-service-window/template rules before real customer use. Business calling requires a supported telephony provider and routing arrangement.
 
 ## License
 

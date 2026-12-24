@@ -20,7 +20,7 @@ This roadmap describes delivery gates, not promised dates. Work advances when th
 - [x] Add workspace-scoped customer, appointment, and audit-log persistence and operator APIs.
 - [x] Add operator views for appointment requests and AI action audit history.
 
-**Exit status:** A local prototype can be run and exercised. It is not a production SaaS and has no live external channel integrations.
+**Exit status:** A local prototype can be run and exercised, with an initial WhatsApp Cloud API text adapter that still requires real Meta sandbox configuration and verification. It is not a production SaaS.
 
 ## Stage 1 — Validate the first real customer workflow
 
@@ -47,8 +47,9 @@ This roadmap describes delivery gates, not promised dates. Work advances when th
 
 ## Stage 3 — Authorized channel integrations
 
-- [ ] Implement and verify an authorized WhatsApp Business Platform adapter.
-- [ ] Verify webhook signatures, delivery receipts, retries, idempotency, and opt-in/template policy handling.
+- [x] Implement the initial authorized WhatsApp Business Platform text-message adapter.
+- [x] Verify webhook signatures and provider-message idempotency with offline tests.
+- [ ] Complete delivery receipts, durable retries, and opt-in/template policy handling.
 - [ ] Implement a business telephony adapter using a supported provider and routing arrangement.
 - [ ] Test call transfer, consent and recording behavior where applicable, provider outages, and escalation.
 - [ ] Add additional channels only after each existing channel is reliable.
@@ -67,3 +68,14 @@ This roadmap describes delivery gates, not promised dates. Work advances when th
 ## Release rule
 
 Do not mark a capability complete because a screen or demo exists. Completion requires implementation, automated tests, failure-path testing, security review where relevant, and documented operational behavior.
+
+## Step 4 — WhatsApp Cloud API integration
+
+- [x] Meta webhook verification challenge and optional app-secret HMAC-SHA256 signature enforcement.
+- [x] WhatsApp conversation channel with a data-preserving SQLite migration.
+- [x] Inbound text-message handling, open-conversation reuse, and provider-message deduplication.
+- [x] Existing receptionist and validated customer/appointment actions reused for WhatsApp.
+- [x] Grounded outbound text replies through the Meta Graph API; handoff and delivery failures route to operator review.
+- [x] Offline webhook and messaging tests with outbound requests mocked.
+
+Remaining production work: media and status callbacks, approved templates, durable outbound queue/retries, delivery reconciliation, monitoring, and real Meta sandbox verification.

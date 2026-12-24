@@ -26,8 +26,54 @@ def connect() -> Iterator[sqlite3.Connection]:
         connection.close()
 
 
+def _migrate_conversation_channels(db: sqlite3.Connection) -> None:
+    columns = {
+        row["name"] for row in db.execute("PRAGMA table_info(conversations)").fetchall()
+    }
+    table_row = db.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'conversations'"
+    ).fetchone()
+    table_sql = table_row["sql"] if table_row else ""
+    supports_whatsapp = (
+        "whatsapp" in table_sql
+        and "sender_handle" in columns
+    )
+    if supports_whatsapp:
+        return
+
+    # Rebuild only this table because SQLite cannot alter an existing CHECK constraint.
+    # Foreign-key enforcement is disabled only during this data-preserving table swap.
+    db.execute("PRAGMA foreign_keys = OFF")
+    db.execute(
+        """
+        CREATE TABLE conversations_new (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+            customer_name TEXT NOT NULL CHECK(length(customer_name) BETWEEN 1 AND 120),
+            channel TEXT NOT NULL CHECK(channel IN ('web_demo', 'whatsapp')),
+            sender_handle TEXT,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK(status IN ('open', 'needs_human', 'resolved')),
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    sender_expression = "sender_handle" if "sender_handle" in columns else "NULL"
+    db.execute(
+        "INSERT INTO conversations_new "
+        "(id, workspace_id, customer_name, channel, sender_handle, status, created_at, updated_at) "
+        "SELECT id, workspace_id, customer_name, channel, "
+        f"{sender_expression}, status, created_at, updated_at FROM conversations"
+    )
+    db.execute("DROP TABLE conversations")
+    db.execute("ALTER TABLE conversations_new RENAME TO conversations")
+    db.commit()
+    db.execute("PRAGMA foreign_keys = ON")
+
+
 def initialize_database() -> None:
-    """Create application tables and indexes without altering existing data."""
+    """Create application tables and safely migrate existing prototype databases."""
     with connect() as db:
         db.executescript(
             """
@@ -51,7 +97,8 @@ def initialize_database() -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
                 customer_name TEXT NOT NULL CHECK(length(customer_name) BETWEEN 1 AND 120),
-                channel TEXT NOT NULL CHECK(channel IN ('web_demo')),
+                channel TEXT NOT NULL CHECK(channel IN ('web_demo', 'whatsapp')),
+                sender_handle TEXT,
                 status TEXT NOT NULL DEFAULT 'open'
                     CHECK(status IN ('open', 'needs_human', 'resolved')),
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -63,6 +110,7 @@ def initialize_database() -> None:
                 conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
                 sender TEXT NOT NULL CHECK(sender IN ('customer', 'assistant', 'operator')),
                 body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 4000),
+                provider_message_id TEXT,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
 
@@ -118,4 +166,29 @@ def initialize_database() -> None:
             CREATE INDEX IF NOT EXISTS idx_audit_logs_conversation
                 ON audit_logs(conversation_id);
             """
+        )
+
+        message_columns = {
+            row["name"] for row in db.execute("PRAGMA table_info(messages)").fetchall()
+        }
+        if "provider_message_id" not in message_columns:
+            db.execute("ALTER TABLE messages ADD COLUMN provider_message_id TEXT")
+
+        _migrate_conversation_channels(db)
+
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_conversations_workspace_updated "
+            "ON conversations(workspace_id, updated_at DESC)"
+        )
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_conversations_workspace_channel_sender "
+            "ON conversations(workspace_id, channel, sender_handle, status, updated_at DESC)"
+        )
+        db.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_messages_provider_message_id "
+            "ON messages(provider_message_id) WHERE provider_message_id IS NOT NULL"
+        )
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_messages_conversation "
+            "ON messages(conversation_id, id)"
         )
