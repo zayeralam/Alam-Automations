@@ -181,6 +181,28 @@ def _process_incoming_message(workspace_id: int, incoming: dict[str, str]) -> st
         if duplicate:
             return "duplicate"
 
+        customer = db.execute(
+            "SELECT id, memory_summary FROM customers "
+            "WHERE workspace_id = ? AND external_handle = ?",
+            (workspace_id, sender),
+        ).fetchone()
+        if customer is None:
+            customer_cursor = db.execute(
+                "INSERT INTO customers(workspace_id, external_handle, name) "
+                "VALUES (?, ?, ?)",
+                (workspace_id, sender, customer_name),
+            )
+            customer_id = customer_cursor.lastrowid
+            customer_memory = ""
+        else:
+            customer_id = customer["id"]
+            customer_memory = customer["memory_summary"]
+            db.execute(
+                "UPDATE customers SET name = ?, updated_at = CURRENT_TIMESTAMP "
+                "WHERE id = ? AND workspace_id = ?",
+                (customer_name, customer_id, workspace_id),
+            )
+
         conversation = db.execute(
             "SELECT id FROM conversations WHERE workspace_id = ? "
             "AND channel = 'whatsapp' AND sender_handle = ? AND status = 'open' "
@@ -190,15 +212,15 @@ def _process_incoming_message(workspace_id: int, incoming: dict[str, str]) -> st
         if conversation:
             conversation_id = conversation["id"]
             db.execute(
-                "UPDATE conversations SET customer_name = ?, "
+                "UPDATE conversations SET customer_name = ?, customer_id = ?, "
                 "updated_at = CURRENT_TIMESTAMP WHERE id = ? AND workspace_id = ?",
-                (customer_name, conversation_id, workspace_id),
+                (customer_name, customer_id, conversation_id, workspace_id),
             )
         else:
             cursor = db.execute(
-                "INSERT INTO conversations(workspace_id, customer_name, channel, sender_handle) "
-                "VALUES (?, ?, 'whatsapp', ?)",
-                (workspace_id, customer_name, sender),
+                "INSERT INTO conversations(workspace_id, customer_name, channel, sender_handle, customer_id) "
+                "VALUES (?, ?, 'whatsapp', ?, ?)",
+                (workspace_id, customer_name, sender, customer_id),
             )
             conversation_id = cursor.lastrowid
         db.execute(
@@ -211,8 +233,12 @@ def _process_incoming_message(workspace_id: int, incoming: dict[str, str]) -> st
             (workspace_id,),
         ).fetchall()
 
+    context_items = [dict(item) for item in knowledge]
+    if customer_memory:
+        context_items.append({"_customer_memory": customer_memory})
+
     try:
-        result = grounded_reply(body, [dict(item) for item in knowledge], customer_name)
+        result = grounded_reply(body, context_items, customer_name)
     except Exception:
         result = None
 
@@ -273,6 +299,17 @@ def _process_incoming_message(workspace_id: int, incoming: dict[str, str]) -> st
                 "UPDATE conversations SET status = 'needs_human', "
                 "updated_at = CURRENT_TIMESTAMP WHERE id = ? AND workspace_id = ?",
                 (conversation_id, workspace_id),
+            )
+            db.execute(
+                "INSERT INTO audit_logs(workspace_id, conversation_id, action_name, "
+                "payload_json, reason) VALUES (?, ?, ?, ?, ?)",
+                (
+                    workspace_id,
+                    conversation_id,
+                    "conversation_handoff",
+                    json.dumps({"provider_message_id": provider_message_id}),
+                    (result.reason or "The receptionist requested human assistance.")[:240],
+                ),
             )
         return "needs_human"
 
