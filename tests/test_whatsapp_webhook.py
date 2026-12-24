@@ -141,21 +141,6 @@ def test_inbound_text_reuses_open_conversation_and_sends_grounded_reply(
     monkeypatch,
 ):
     workspace_id = setup_workspace(monkeypatch)
-    knowledge = client.post(
-        "/api/knowledge",
-        headers={"Authorization": "Bearer " + client.post(
-            "/api/setup",
-            json={"business_name": "Unused"},
-        ).json().get("access_token", "")},
-        json={
-            "title": "Opening hours",
-            "content": "We are open Monday to Saturday, 9 AM to 6 PM.",
-        },
-    )
-    # The initial setup above is intentionally single-workspace; add knowledge
-    # using the workspace token created for this test instead.
-    assert knowledge.status_code == 409
-
     with database.connect() as db:
         db.execute(
             "INSERT INTO knowledge(workspace_id, title, content) VALUES (?, ?, ?)",
@@ -222,11 +207,11 @@ def test_inbound_text_reuses_open_conversation_and_sends_grounded_reply(
 
 
 def test_duplicate_provider_message_is_not_processed_twice(monkeypatch):
-    setup_workspace(monkeypatch)
+    workspace_id = setup_workspace(monkeypatch)
     with database.connect() as db:
         db.execute(
-            "INSERT INTO knowledge(workspace_id, title, content) VALUES (1, ?, ?)",
-            ("Opening hours", "We are open Monday to Saturday, 9 AM to 6 PM."),
+            "INSERT INTO knowledge(workspace_id, title, content) VALUES (?, ?, ?)",
+            (workspace_id, "Opening hours", "We are open Monday to Saturday, 9 AM to 6 PM."),
         )
     sent = []
     monkeypatch.setattr(
