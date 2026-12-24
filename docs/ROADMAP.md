@@ -20,7 +20,7 @@ This roadmap describes delivery gates, not promised dates. Work advances when th
 - [x] Add workspace-scoped customer, appointment, and audit-log persistence and operator APIs.
 - [x] Add operator views for appointment requests and AI action audit history.
 
-**Exit status:** A local prototype can be run and exercised. It is not a production SaaS and has no live external channel integrations.
+**Exit status:** A local prototype can be run and exercised, with an initial WhatsApp Cloud API text adapter that still requires real Meta sandbox configuration and verification. It is not a production SaaS.
 
 ## Stage 1 — Validate the first real customer workflow
 
@@ -47,8 +47,9 @@ This roadmap describes delivery gates, not promised dates. Work advances when th
 
 ## Stage 3 — Authorized channel integrations
 
-- [ ] Implement and verify an authorized WhatsApp Business Platform adapter.
-- [ ] Verify webhook signatures, delivery receipts, retries, idempotency, and opt-in/template policy handling.
+- [x] Implement the initial authorized WhatsApp Business Platform text-message adapter.
+- [x] Verify webhook signatures and provider-message idempotency with offline tests.
+- [ ] Complete delivery receipts, durable retries, and opt-in/template policy handling.
 - [ ] Implement a business telephony adapter using a supported provider and routing arrangement.
 - [ ] Test call transfer, consent and recording behavior where applicable, provider outages, and escalation.
 - [ ] Add additional channels only after each existing channel is reliable.
