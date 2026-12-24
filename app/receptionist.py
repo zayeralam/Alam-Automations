@@ -103,10 +103,12 @@ def grounded_reply(
         item for item in knowledge_items if not item.get("_customer_memory")
     ]
     if os.getenv("OPENAI_API_KEY"):
+        if customer_name is None and not memory_items:
+            return generate_grounded_reply(message, approved_knowledge)
         return generate_grounded_reply(
             message,
             approved_knowledge,
             customer_name=customer_name,
-            customer_memory="\n".join(memory_items),
+            customer_memory="\\n".join(memory_items),
         )
     return _deterministic_reply(message, approved_knowledge)
