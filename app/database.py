@@ -68,6 +68,7 @@ def _migrate_conversation_channels(db: sqlite3.Connection) -> None:
     )
     db.execute("DROP TABLE conversations")
     db.execute("ALTER TABLE conversations_new RENAME TO conversations")
+    db.commit()
     db.execute("PRAGMA foreign_keys = ON")
 
 
@@ -175,6 +176,10 @@ def initialize_database() -> None:
 
         _migrate_conversation_channels(db)
 
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_conversations_workspace_updated "
+            "ON conversations(workspace_id, updated_at DESC)"
+        )
         db.execute(
             "CREATE INDEX IF NOT EXISTS idx_conversations_workspace_channel_sender "
             "ON conversations(workspace_id, channel, sender_handle, status, updated_at DESC)"
