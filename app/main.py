@@ -10,6 +10,7 @@ from typing import Literal
 from app.database import connect, initialize_database
 from app.receptionist import grounded_reply
 from app.security import authenticated_workspace, hash_token, issue_token
+from app.whatsapp import router as whatsapp_router
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -31,8 +32,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
-
-from app.whatsapp import router as whatsapp_router
 
 app.include_router(whatsapp_router)
 
