@@ -116,7 +116,6 @@ The following must not be guessed before requirements are validated:
 
 Each material choice should be captured in an Architecture Decision Record with context, options considered, decision, consequences, and validation plan.
 
-
 ## Episodic customer memory and owner insights
 
 Customer records store a bounded `memory_summary`. Conversations may link to a customer using a workspace-scoped foreign key; WhatsApp senders are linked by their sender handle, while web-demo requests can provide an existing `customer_id`. Resolving a linked conversation refreshes the summary from the customer's complete linked message history. The configured OpenAI model may compact that history into a short summary; provider errors or a missing API key use deterministic extractive summarization. The summary is passed to the receptionist as untrusted historical context, separate from approved business knowledge. It must never be used as factual source material for customer answers.
