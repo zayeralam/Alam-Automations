@@ -272,7 +272,22 @@ $("#setup-form").addEventListener("submit", async (event) => {
   } catch (error) { $("#setup-error").textContent = error.message; }
 });
 
-$("#new-conversation").addEventListener("click", () => $("#new-dialog").showModal());
+$("#new-conversation").addEventListener("click", async () => {
+  const select = $("#existing-customer");
+  select.innerHTML = '<option value="">New customer / not linked</option>';
+  try {
+    const data = await request("/customers?limit=100");
+    data.items.forEach((customer) => {
+      const option = document.createElement("option");
+      option.value = customer.id;
+      option.textContent = customer.name + (customer.external_handle ? " · " + customer.external_handle : "");
+      select.appendChild(option);
+    });
+  } catch (error) {
+    notify("Could not load existing customers: " + error.message);
+  }
+  $("#new-dialog").showModal();
+});
 $("#new-dialog").querySelector("[data-close]").addEventListener("click", () => $("#new-dialog").close());
 $("#conversation-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -280,7 +295,9 @@ $("#conversation-form").addEventListener("submit", async (event) => {
   const form = new FormData(event.currentTarget);
   try {
     const item = await request("/conversations", { method: "POST", body: JSON.stringify({
-      customer_name: form.get("customer_name"), message: form.get("message")
+      customer_name: form.get("customer_name"),
+      message: form.get("message"),
+      customer_id: form.get("customer_id") ? Number(form.get("customer_id")) : null
     }) });
     activeConversationId = item.id;
     $("#new-dialog").close();
