@@ -5,6 +5,11 @@ services:
       - "8000:8000"
     environment:
       DATABASE_PATH: /app/data/alam_automations.sqlite3
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      WHATSAPP_WORKSPACE_ID: ${WHATSAPP_WORKSPACE_ID:-}
     volumes:
       - alam_data:/app/data
     restart: unless-stopped
