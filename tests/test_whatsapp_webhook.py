@@ -181,7 +181,7 @@ def test_inbound_text_reuses_open_conversation_and_sends_grounded_reply(
     ]
 
     second_payload = webhook_payload(
-        "wamid.second", "Please repeat your opening hours."
+        "wamid.second", "What are your opening hours?"
     )
     second_body = json.dumps(second_payload).encode("utf-8")
     second = client.post(
