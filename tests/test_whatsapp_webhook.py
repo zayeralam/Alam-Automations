@@ -1,12 +1,19 @@
 import hashlib
 import hmac
 import json
+import os
 import sqlite3
+import tempfile
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
+TEST_DB = Path(tempfile.gettempdir()) / "alam_automations_test.sqlite3"
+os.environ["DATABASE_PATH"] = str(TEST_DB)
+
 from app import database
+from app.ai_engine import AIResult, ToolAction
 from app.main import app
 from app import whatsapp
 
@@ -21,12 +28,12 @@ def reset_database(monkeypatch):
     monkeypatch.setenv("WHATSAPP_ACCESS_TOKEN", "test-access-token")
     monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "123456789")
     monkeypatch.delenv("WHATSAPP_WORKSPACE_ID", raising=False)
-    if database.Path(database.DATABASE_PATH).exists():
-        database.Path(database.DATABASE_PATH).unlink()
+    if TEST_DB.exists():
+        TEST_DB.unlink()
     database.initialize_database()
     yield
-    if database.Path(database.DATABASE_PATH).exists():
-        database.Path(database.DATABASE_PATH).unlink()
+    if TEST_DB.exists():
+        TEST_DB.unlink()
 
 
 def setup_workspace(monkeypatch):
@@ -289,6 +296,92 @@ def test_missing_outbound_credentials_routes_grounded_reply_to_human(monkeypatch
         ).fetchall()
     assert status == "needs_human"
     assert "whatsapp_delivery_unconfigured" in [row["action_name"] for row in audit]
+
+
+def test_whatsapp_runs_customer_and_appointment_actions_with_audit_logs(
+    monkeypatch,
+):
+    workspace_id = setup_workspace(monkeypatch)
+    actions = (
+        ToolAction(
+            name="upsert_customer_profile",
+            arguments={
+                "external_handle": "+1 555 123 4567",
+                "name": "Alex",
+                "notes": "Requested a dental consultation.",
+                "reason": "The customer explicitly shared a phone number.",
+            },
+        ),
+        ToolAction(
+            name="create_appointment_request",
+            arguments={
+                "service_name": "Dental consultation",
+                "preferred_time": "Friday at 3 PM",
+                "reason": "The customer explicitly requested an appointment.",
+            },
+        ),
+    )
+    monkeypatch.setattr(
+        whatsapp,
+        "grounded_reply",
+        lambda message, knowledge, customer_name: AIResult(
+            reply=(
+                "I've recorded your appointment request. It is pending "
+                "confirmation by the business team."
+            ),
+            needs_human=False,
+            confidence=1.0,
+            reason="The customer explicitly requested an approved action.",
+            actions=actions,
+        ),
+    )
+    sent = []
+    monkeypatch.setattr(
+        whatsapp,
+        "send_whatsapp_text",
+        lambda recipient, message: sent.append((recipient, message)) or {"messages": []},
+    )
+    body = json.dumps(
+        webhook_payload(
+            "wamid.actions",
+            "Please book Dental consultation Friday at 3 PM. "
+            "My phone is +1 555 123 4567.",
+        )
+    ).encode("utf-8")
+    response = client.post(
+        "/api/webhooks/whatsapp",
+        content=body,
+        headers=signed_headers(body),
+    )
+    assert response.status_code == 200
+    assert response.json()["replied"] == 1
+    assert len(sent) == 1
+
+    with database.connect() as db:
+        customer = db.execute(
+            "SELECT external_handle, name FROM customers WHERE workspace_id = ?",
+            (workspace_id,),
+        ).fetchone()
+        appointment = db.execute(
+            "SELECT service_name, preferred_time, status FROM appointments "
+            "WHERE workspace_id = ?",
+            (workspace_id,),
+        ).fetchone()
+        audit_actions = db.execute(
+            "SELECT action_name FROM audit_logs WHERE workspace_id = ? "
+            "ORDER BY id",
+            (workspace_id,),
+        ).fetchall()
+
+    assert customer["external_handle"] == "+1 555 123 4567"
+    assert customer["name"] == "Alex"
+    assert appointment["service_name"] == "Dental consultation"
+    assert appointment["preferred_time"] == "Friday at 3 PM"
+    assert appointment["status"] == "pending"
+    assert [row["action_name"] for row in audit_actions] == [
+        "upsert_customer_profile",
+        "create_appointment_request",
+    ]
 
 
 def test_existing_web_demo_channel_and_messages_survive_schema_migration(
