@@ -57,9 +57,14 @@ By default, the SQLite database is created at `data/alam_automations.sqlite3`. S
 
 ### Run with Docker
 
+Copy `.env.example` to `.env`, fill in the WhatsApp values you intend to use, then run:
+
 ```bash
+cp .env.example .env
 docker compose up --build
 ```
+
+On Windows PowerShell, use `Copy-Item .env.example .env` instead of `cp`. Docker Compose passes the WhatsApp variables from `.env` into the application container.
 
 The application is available at [http://localhost:8000](http://localhost:8000). Docker Compose stores SQLite data in the named `alam_data` volume.
 
@@ -97,7 +102,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-The tests cover workspace setup and authentication, grounded response behavior, human handoff, operator replies, resolution, knowledge access, conversation status filters, pagination boundaries, validated mocked OpenAI tool calls, customer capture, appointment requests, audit-log creation, and the new authenticated APIs.
+The tests cover workspace setup and authentication, grounded response behavior, human handoff, operator replies, resolution, knowledge access, conversation status filters, pagination boundaries, validated mocked OpenAI tool calls, customer capture, appointment requests, audit-log creation, authenticated APIs, WhatsApp challenge verification, valid and invalid webhook signatures, message deduplication, open-conversation reuse, schema migration, and mocked outbound messaging.
 
 ## Product and engineering documents
 
