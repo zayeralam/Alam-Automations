@@ -69,7 +69,6 @@ This roadmap describes delivery gates, not promised dates. Work advances when th
 
 Do not mark a capability complete because a screen or demo exists. Completion requires implementation, automated tests, failure-path testing, security review where relevant, and documented operational behavior.
 
-
 ## Step 4 — WhatsApp Cloud API integration
 
 - [x] Meta webhook verification challenge and optional app-secret HMAC-SHA256 signature enforcement.
