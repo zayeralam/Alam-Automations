@@ -357,7 +357,7 @@ def list_customers(
             (workspace["id"],),
         ).fetchone()[0]
         rows = db.execute(
-            "SELECT id, external_handle, name, notes, created_at, updated_at "
+            "SELECT id, external_handle, name, notes, memory_summary, created_at, updated_at "
             "FROM customers WHERE workspace_id = ? "
             "ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
             (workspace["id"], limit, offset),
