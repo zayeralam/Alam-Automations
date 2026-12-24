@@ -176,6 +176,29 @@ def initialize_database() -> None:
 
         _migrate_conversation_channels(db)
 
+        customer_columns = {
+            row["name"] for row in db.execute("PRAGMA table_info(customers)").fetchall()
+        }
+        if "memory_summary" not in customer_columns:
+            db.execute(
+                "ALTER TABLE customers ADD COLUMN memory_summary TEXT NOT NULL DEFAULT ''"
+            )
+
+        conversation_columns = {
+            row["name"]
+            for row in db.execute("PRAGMA table_info(conversations)").fetchall()
+        }
+        if "customer_id" not in conversation_columns:
+            db.execute(
+                "ALTER TABLE conversations ADD COLUMN customer_id INTEGER "
+                "REFERENCES customers(id) ON DELETE SET NULL"
+            )
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_conversations_workspace_customer "
+            "ON conversations(workspace_id, customer_id, updated_at DESC)"
+        )
+
+
         db.execute(
             "CREATE INDEX IF NOT EXISTS idx_conversations_workspace_updated "
             "ON conversations(workspace_id, updated_at DESC)"
