@@ -67,3 +67,15 @@ This roadmap describes delivery gates, not promised dates. Work advances when th
 ## Release rule
 
 Do not mark a capability complete because a screen or demo exists. Completion requires implementation, automated tests, failure-path testing, security review where relevant, and documented operational behavior.
+
+
+## Step 4 — WhatsApp Cloud API integration
+
+- [x] Meta webhook verification challenge and optional app-secret HMAC-SHA256 signature enforcement.
+- [x] WhatsApp conversation channel with a data-preserving SQLite migration.
+- [x] Inbound text-message handling, open-conversation reuse, and provider-message deduplication.
+- [x] Existing receptionist and validated customer/appointment actions reused for WhatsApp.
+- [x] Grounded outbound text replies through the Meta Graph API; handoff and delivery failures route to operator review.
+- [x] Offline webhook and messaging tests with outbound requests mocked.
+
+Remaining production work: media and status callbacks, approved templates, durable outbound queue/retries, delivery reconciliation, monitoring, and real Meta sandbox verification.
