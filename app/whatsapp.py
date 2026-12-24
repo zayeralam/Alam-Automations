@@ -239,11 +239,14 @@ def _process_incoming_message(workspace_id: int, incoming: dict[str, str]) -> st
     from app.main import _execute_ai_actions
 
     with connect() as db:
+        db.execute("SAVEPOINT whatsapp_ai_actions")
         try:
             _execute_ai_actions(
                 db, workspace_id, conversation_id, customer_name, result.actions
             )
         except Exception:
+            db.execute("ROLLBACK TO SAVEPOINT whatsapp_ai_actions")
+            db.execute("RELEASE SAVEPOINT whatsapp_ai_actions")
             db.execute(
                 "UPDATE conversations SET status = 'needs_human', "
                 "updated_at = CURRENT_TIMESTAMP WHERE id = ? AND workspace_id = ?",
@@ -261,6 +264,8 @@ def _process_incoming_message(workspace_id: int, incoming: dict[str, str]) -> st
                 ),
             )
             return "needs_human"
+        else:
+            db.execute("RELEASE SAVEPOINT whatsapp_ai_actions")
 
     if result.needs_human:
         with connect() as db:
