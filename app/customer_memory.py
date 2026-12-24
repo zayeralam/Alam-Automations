@@ -16,7 +16,7 @@ INTENT_TERMS = ("need", "looking", "interested", "book", "appointment", "buy", "
 
 
 def _clean_excerpt(value: str) -> str:
-    value = re.sub(r"\\s+", " ", value).strip()
+    value = re.sub(r"\s+", " ", value).strip()
     return value[:MAX_EXCERPT_LENGTH].rstrip()
 
 
