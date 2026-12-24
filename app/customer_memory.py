@@ -98,7 +98,7 @@ def update_customer_memory(
     summary = deterministic_summary(
         [dict(row) for row in rows],
         customer_name,
-        customer["memory_summary"],
+        "",
     )
     db.execute(
         "UPDATE customers SET memory_summary = ?, updated_at = CURRENT_TIMESTAMP "
