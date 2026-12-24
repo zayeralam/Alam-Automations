@@ -120,6 +120,7 @@ def initialize_database() -> None:
                 external_handle TEXT,
                 name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 120),
                 notes TEXT NOT NULL DEFAULT '' CHECK(length(notes) <= 2000),
+                memory_summary TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
@@ -175,6 +176,29 @@ def initialize_database() -> None:
             db.execute("ALTER TABLE messages ADD COLUMN provider_message_id TEXT")
 
         _migrate_conversation_channels(db)
+
+        customer_columns = {
+            row["name"] for row in db.execute("PRAGMA table_info(customers)").fetchall()
+        }
+        if "memory_summary" not in customer_columns:
+            db.execute(
+                "ALTER TABLE customers ADD COLUMN memory_summary TEXT NOT NULL DEFAULT ''"
+            )
+
+        conversation_columns = {
+            row["name"]
+            for row in db.execute("PRAGMA table_info(conversations)").fetchall()
+        }
+        if "customer_id" not in conversation_columns:
+            db.execute(
+                "ALTER TABLE conversations ADD COLUMN customer_id INTEGER "
+                "REFERENCES customers(id) ON DELETE SET NULL"
+            )
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_conversations_workspace_customer "
+            "ON conversations(workspace_id, customer_id, updated_at DESC)"
+        )
+
 
         db.execute(
             "CREATE INDEX IF NOT EXISTS idx_conversations_workspace_updated "

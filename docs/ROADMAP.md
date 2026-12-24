@@ -79,3 +79,13 @@ Do not mark a capability complete because a screen or demo exists. Completion re
 - [x] Offline webhook and messaging tests with outbound requests mocked.
 
 Remaining production work: media and status callbacks, approved templates, durable outbound queue/retries, delivery reconciliation, monitoring, and real Meta sandbox verification.
+
+## Step 5 — Episodic customer memory and owner daily briefing
+
+- [x] Add a backward-compatible customer memory summary migration and explicit conversation-to-customer links.
+- [x] Refresh customer memory when a linked conversation is resolved, with AI summarization and deterministic fallback.
+- [x] Pass memory as non-authoritative context while preserving approved-knowledge-only factual answers.
+- [x] Add workspace-authenticated daily insights for conversations, handoffs, appointments, and operator-reply knowledge suggestions.
+- [x] Add the operator Daily Briefing UI and offline tests for memory reuse and insights.
+
+Remaining production work: customer identity resolution and consent, memory correction/deletion and retention controls, quality evaluation for generated summaries, and scheduled delivery of daily briefings.

@@ -40,6 +40,7 @@
       <div class="side-label">WORKSPACE</div>
       <button class="nav-item active" id="conversations-nav" data-section="conversations" type="button"><span>▤</span> Conversations <span id="conversation-count" class="count">0</span></button>
       <button class="nav-item" id="appointments-nav" data-section="appointments" type="button"><span>◷</span> Appointments</button>
+      <button class="nav-item" id="insights-nav" data-section="insights" type="button"><span>▥</span> Daily briefing</button>
       <button class="nav-item" id="audit-nav" data-section="audit" type="button"><span>≡</span> AI audit logs</button>
       <button class="nav-item" id="knowledge-nav" type="button"><span>▧</span> Business knowledge</button>
       <div class="sidebar-bottom">
@@ -53,7 +54,7 @@
         <div><p class="eyebrow">CUSTOMER OPERATIONS</p><h1 id="page-title">Conversations</h1><p id="page-description" class="muted">Review incoming requests and take over whenever the assistant needs help.</p></div>
         <button id="new-conversation" class="primary" type="button">＋ New test conversation</button>
       </div>
-      <div class="notice"><strong>Prototype mode</strong><span>AI-assisted customer capture and appointment requests require an OpenAI key. Requests remain pending until an operator confirms them. WhatsApp and phone networks are not connected.</span></div>
+      <div class="notice"><strong>Prototype mode</strong><span>AI-assisted customer capture and appointment requests require an OpenAI key. Requests remain pending until an operator confirms them. WhatsApp text messaging requires configured Meta Cloud API credentials.</span></div>
       <div class="inbox-layout" id="inbox-layout">
         <section class="conversation-list-panel">
           <div class="list-heading"><strong>Inbox</strong><span id="list-total" class="muted small">0 conversations</span></div>
@@ -71,6 +72,7 @@
     <form id="conversation-form" class="dialog-form">
       <div class="dialog-heading"><div><p class="eyebrow">INBOX DEMO</p><h2>Start a test conversation</h2></div><button class="icon-button" type="button" data-close="new-dialog" aria-label="Close">×</button></div>
       <label>Customer name<input name="customer_name" required maxlength="120" placeholder="Alex"></label>
+      <label>Existing customer (optional)<select name="customer_id" id="existing-customer"><option value="">New customer / not linked</option></select></label>
       <label>Customer message<textarea name="message" required maxlength="4000" rows="4" placeholder="Do you offer weekend appointments?"></textarea></label>
       <p id="conversation-error" class="error" role="alert"></p>
       <button class="primary" type="submit">Send test message</button>
