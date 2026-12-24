@@ -74,7 +74,9 @@ Interactive API documentation is available at `/docs`.
 - `POST /api/knowledge` — add approved knowledge.
 - `DELETE /api/knowledge/{id}` — delete a knowledge item.
 - `GET /api/conversations` — list conversations; supports optional `status`, `limit` (1–100, default 50), and `offset` (default 0) query parameters.
-- `POST /api/conversations` — create a web-demo conversation.\n- `GET /api/webhooks/whatsapp` — Meta webhook verification; requires `WHATSAPP_VERIFY_TOKEN`.\n- `POST /api/webhooks/whatsapp` — receive WhatsApp Cloud API text messages; validates `X-Hub-Signature-256` when `WHATSAPP_APP_SECRET` is configured.
+- `POST /api/conversations` — create a web-demo conversation.
+- `GET /api/webhooks/whatsapp` — Meta webhook verification; requires `WHATSAPP_VERIFY_TOKEN`.
+- `POST /api/webhooks/whatsapp` — receive WhatsApp Cloud API text messages; validates `X-Hub-Signature-256` when `WHATSAPP_APP_SECRET` is configured.
 - `GET /api/conversations/{id}` — read a conversation and its messages.
 - `GET /api/customers` — list captured customer profiles; supports bounded `limit` and `offset`.
 - `GET /api/appointments` — list appointment/callback requests; supports optional `status` (`pending`, `confirmed`, `cancelled`), `limit`, and `offset`.
