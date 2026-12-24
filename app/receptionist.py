@@ -94,10 +94,19 @@ def grounded_reply(
     A configured but unavailable or failing AI provider fails closed and
     requests human assistance instead of silently using keyword matching.
     """
+    memory_items = [
+        str(item.get("_customer_memory", "")).strip()
+        for item in knowledge_items
+        if str(item.get("_customer_memory", "")).strip()
+    ]
+    approved_knowledge = [
+        item for item in knowledge_items if not item.get("_customer_memory")
+    ]
     if os.getenv("OPENAI_API_KEY"):
-        if customer_name is None:
-            return generate_grounded_reply(message, knowledge_items)
         return generate_grounded_reply(
-            message, knowledge_items, customer_name=customer_name
+            message,
+            approved_knowledge,
+            customer_name=customer_name,
+            customer_memory="\\n".join(memory_items),
         )
-    return _deterministic_reply(message, knowledge_items)
+    return _deterministic_reply(message, approved_knowledge)
