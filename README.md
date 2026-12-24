@@ -18,7 +18,8 @@ The first executable milestone is a locally runnable web inbox prototype:
 - AI-assisted customer profile capture when a customer explicitly shares an email address or phone number.
 - AI-assisted appointment and callback requests, stored as pending until an operator confirms or cancels them.
 - Workspace-scoped audit records for each executed AI action and operator appointment-status update.
-- Operator views for appointments and AI audit logs alongside conversations.
+- Operator views for appointments, AI audit logs, and a workspace Daily Briefing.
+- Episodic customer memory summarized from linked, resolved conversations and reused as non-authoritative context in future conversations.
 - Operator replies and conversation resolution.
 - Status filtering and bounded pagination for the conversation inbox API.
 - SQLite persistence.
@@ -87,6 +88,7 @@ Interactive API documentation is available at `/docs`.
 - `GET /api/appointments` — list appointment/callback requests; supports optional `status` (`pending`, `confirmed`, `cancelled`), `limit`, and `offset`.
 - `PATCH /api/appointments/{id}` — set an appointment request status to `pending`, `confirmed`, or `cancelled`.
 - `GET /api/audit-logs` — list workspace-scoped action audit entries; supports bounded `limit` and `offset`.
+- `GET /api/insights/daily` — workspace-scoped daily metrics, handoff reasons, appointment counts, and operator-reply knowledge suggestions.
 - `POST /api/conversations/{id}/reply` — add an operator reply.
 - `POST /api/conversations/{id}/resolve` — resolve a conversation.
 - `POST /api/conversations/{id}/reopen` — reopen a resolved conversation.
@@ -102,7 +104,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-The tests cover workspace setup and authentication, grounded response behavior, human handoff, operator replies, resolution, knowledge access, conversation status filters, pagination boundaries, validated mocked OpenAI tool calls, customer capture, appointment requests, audit-log creation, authenticated APIs, WhatsApp challenge verification, valid and invalid webhook signatures, message deduplication, open-conversation reuse, schema migration, and mocked outbound messaging.
+The tests cover workspace setup and authentication, grounded response behavior, human handoff, operator replies, resolution, knowledge access, conversation status filters, pagination boundaries, validated mocked OpenAI tool calls, customer capture, appointment requests, audit-log creation, authenticated APIs, WhatsApp challenge verification, valid and invalid webhook signatures, message deduplication, open-conversation reuse, schema migration, mocked outbound messaging, customer-memory migration and reuse across conversations, and daily owner insights.
 
 ## Product and engineering documents
 
@@ -116,6 +118,8 @@ The tests cover workspace setup and authentication, grounded response behavior, 
 ## Production-readiness status
 
 This repository is an early MVP foundation, not a production-ready multi-tenant SaaS. Before handling real customer data or business traffic, the product still needs hardened identity and session management, multi-tenant administration, migrations and backup/restore, rate limiting, audit logging, monitoring, privacy and retention controls, a security review, and operational deployment.
+
+Customer memory is refreshed when a linked conversation is resolved. With OPENAI_API_KEY configured, a constrained summarization request compacts the persisted conversation history; if the key is absent or the provider fails, a deterministic extractive summary is stored. Memory is passed separately from approved knowledge and cannot be used as a source of factual business answers. Web-demo conversations can be linked to an existing customer using `customer_id`; WhatsApp senders are linked by their workspace-scoped phone handle. The Daily Briefing is available at `GET /api/insights/daily`; automatic resolution is not enabled, so `auto_resolved` remains zero and operator-resolved totals are reported separately. Knowledge additions suggested from operator replies always require owner review.
 
 The WhatsApp adapter accepts inbound text messages, reuses an open conversation for the same workspace and sender, invokes the existing grounded receptionist, and sends only approved replies through the official Graph API. Human-handoff results are never sent as automated replies. Configure `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and `WHATSAPP_WORKSPACE_ID` in the server environment. Set the Meta callback URL to `https://YOUR_HOST/api/webhooks/whatsapp` and subscribe the WhatsApp Business Account to the `messages` field. The app secret is strongly recommended and, when present, is enforced for every POST. The current adapter handles text messages only; media, delivery receipts, template messaging, queued retries, and production-grade webhook outbox processing are not implemented. Configure HTTPS and follow Meta's opt-in and customer-service-window/template rules before real customer use. Business calling requires a supported telephony provider and routing arrangement.
 
