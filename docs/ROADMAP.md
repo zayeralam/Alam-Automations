@@ -80,7 +80,6 @@ Do not mark a capability complete because a screen or demo exists. Completion re
 
 Remaining production work: media and status callbacks, approved templates, durable outbound queue/retries, delivery reconciliation, monitoring, and real Meta sandbox verification.
 
-
 ## Step 5 — Episodic customer memory and owner daily briefing
 
 - [x] Add a backward-compatible customer memory summary migration and explicit conversation-to-customer links.
