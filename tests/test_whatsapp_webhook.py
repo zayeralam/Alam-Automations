@@ -144,6 +144,23 @@ def test_invalid_post_signature_is_rejected_before_processing(monkeypatch):
         assert db.execute("SELECT COUNT(*) FROM conversations").fetchone()[0] == 0
 
 
+def test_missing_app_secret_rejects_post_before_processing(monkeypatch):
+    setup_workspace(monkeypatch)
+    monkeypatch.delenv("WHATSAPP_APP_SECRET")
+    body = json.dumps(webhook_payload()).encode("utf-8")
+
+    response = client.post(
+        "/api/webhooks/whatsapp",
+        content=body,
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "WhatsApp webhook app secret is not configured."
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM conversations").fetchone()[0] == 0
+
+
 def test_inbound_text_reuses_open_conversation_and_sends_grounded_reply(
     monkeypatch,
 ):

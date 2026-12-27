@@ -82,7 +82,7 @@ Interactive API documentation is available at `/docs`.
 - `GET /api/conversations` — list conversations; supports optional `status`, `limit` (1–100, default 50), and `offset` (default 0) query parameters.
 - `POST /api/conversations` — create a web-demo conversation.
 - `GET /api/webhooks/whatsapp` — Meta webhook verification; requires `WHATSAPP_VERIFY_TOKEN`.
-- `POST /api/webhooks/whatsapp` — receive WhatsApp Cloud API text messages; validates `X-Hub-Signature-256` when `WHATSAPP_APP_SECRET` is configured.
+- `POST /api/webhooks/whatsapp` — receive WhatsApp Cloud API text messages; requires a valid `X-Hub-Signature-256` derived from `WHATSAPP_APP_SECRET`.
 - `GET /api/conversations/{id}` — read a conversation and its messages.
 - `GET /api/customers` — list captured customer profiles; supports bounded `limit` and `offset`.
 - `GET /api/appointments` — list appointment/callback requests; supports optional `status` (`pending`, `confirmed`, `cancelled`), `limit`, and `offset`.
@@ -95,7 +95,7 @@ Interactive API documentation is available at `/docs`.
 
 The conversation-list response includes `items` and a `pagination` object containing `limit`, `offset`, `total_count`, and `has_more`. Status filtering and pagination are applied within the authenticated workspace.
 
-All workspace API endpoints except health, initial setup, and the two Meta webhook routes require `Authorization: Bearer <workspace-token>`. The WhatsApp webhook is instead authenticated with the Meta verify token (GET) and, when configured, the app-secret HMAC signature (POST).
+All workspace API endpoints except health, initial setup, and the two Meta webhook routes require `Authorization: Bearer <workspace-token>`. The WhatsApp webhook is instead authenticated with the Meta verify token (GET) and the app-secret HMAC signature (POST).
 
 ## Test suite
 
@@ -121,7 +121,7 @@ This repository is an early MVP foundation, not a production-ready multi-tenant 
 
 Customer memory is refreshed when a linked conversation is resolved. With OPENAI_API_KEY configured, a constrained summarization request compacts the persisted conversation history; if the key is absent or the provider fails, a deterministic extractive summary is stored. Memory is passed separately from approved knowledge and cannot be used as a source of factual business answers. Web-demo conversations can be linked to an existing customer using `customer_id`; WhatsApp senders are linked by their workspace-scoped phone handle. The Daily Briefing is available at `GET /api/insights/daily`; automatic resolution is not enabled, so `auto_resolved` remains zero and operator-resolved totals are reported separately. Knowledge additions suggested from operator replies always require owner review.
 
-The WhatsApp adapter accepts inbound text messages, reuses an open conversation for the same workspace and sender, invokes the existing grounded receptionist, and sends only approved replies through the official Graph API. Human-handoff results are never sent as automated replies. Configure `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and `WHATSAPP_WORKSPACE_ID` in the server environment. Set the Meta callback URL to `https://YOUR_HOST/api/webhooks/whatsapp` and subscribe the WhatsApp Business Account to the `messages` field. The app secret is strongly recommended and, when present, is enforced for every POST. The current adapter handles text messages only; media, delivery receipts, template messaging, queued retries, and production-grade webhook outbox processing are not implemented. Configure HTTPS and follow Meta's opt-in and customer-service-window/template rules before real customer use. Business calling requires a supported telephony provider and routing arrangement.
+The WhatsApp adapter accepts inbound text messages, reuses an open conversation for the same workspace and sender, invokes the existing grounded receptionist, and sends only approved replies through the official Graph API. Human-handoff results are never sent as automated replies. Configure `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and `WHATSAPP_WORKSPACE_ID` in the server environment. Set the Meta callback URL to `https://YOUR_HOST/api/webhooks/whatsapp` and subscribe the WhatsApp Business Account to the `messages` field. The app secret is required for every POST; if it is missing, the endpoint fails closed before parsing or processing a webhook. The current adapter handles text messages only; media, delivery receipts, template messaging, queued retries, and production-grade webhook outbox processing are not implemented. Configure HTTPS and follow Meta's opt-in and customer-service-window/template rules before real customer use. Business calling requires a supported telephony provider and routing arrangement.
 
 ## License
 

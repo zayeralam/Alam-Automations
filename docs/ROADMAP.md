@@ -71,7 +71,7 @@ Do not mark a capability complete because a screen or demo exists. Completion re
 
 ## Step 4 — WhatsApp Cloud API integration
 
-- [x] Meta webhook verification challenge and optional app-secret HMAC-SHA256 signature enforcement.
+- [x] Meta webhook verification challenge and required app-secret HMAC-SHA256 signature enforcement.
 - [x] WhatsApp conversation channel with a data-preserving SQLite migration.
 - [x] Inbound text-message handling, open-conversation reuse, and provider-message deduplication.
 - [x] Existing receptionist and validated customer/appointment actions reused for WhatsApp.

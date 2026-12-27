@@ -377,8 +377,15 @@ def _process_incoming_message(workspace_id: int, incoming: dict[str, str]) -> st
 async def receive_whatsapp_webhook(request: Request):
     raw_body = await request.body()
     app_secret = os.getenv("WHATSAPP_APP_SECRET", "").strip()
-    if app_secret and not verify_webhook_signature(
-        raw_body, request.headers.get("X-Hub-Signature-256"), app_secret
+    if not app_secret:
+        raise HTTPException(
+            status_code=503,
+            detail="WhatsApp webhook app secret is not configured.",
+        )
+    if not verify_webhook_signature(
+        raw_body,
+        request.headers.get("X-Hub-Signature-256"),
+        app_secret,
     ):
         raise HTTPException(status_code=401, detail="Invalid webhook signature.")
 
