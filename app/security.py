@@ -1,6 +1,5 @@
 import hashlib
 import secrets
-import sqlite3
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 

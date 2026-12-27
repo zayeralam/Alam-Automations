@@ -99,9 +99,7 @@ def _execute_ai_actions(
         raise ValueError("Unvalidated AI action reached the execution layer.")
 
     customer_id = None
-    customer_actions = [
-        action for action in actions if action.name == "upsert_customer_profile"
-    ]
+    customer_actions = [action for action in actions if action.name == "upsert_customer_profile"]
     appointment_actions = [
         action for action in actions if action.name == "create_appointment_request"
     ]
@@ -147,9 +145,7 @@ def _execute_ai_actions(
         if handle:
             if "@" in handle:
                 local_part, domain = handle.split("@", 1)
-                audit_args["external_handle"] = (
-                    f"{local_part[:1]}***@{domain}"
-                )
+                audit_args["external_handle"] = f"{local_part[:1]}***@{domain}"
             else:
                 digits = "".join(character for character in handle if character.isdigit())
                 audit_args["external_handle"] = f"***{digits[-4:]}"
@@ -301,8 +297,7 @@ def conversation_payload(db, conversation_id: int, workspace_id: int):
     if row is None:
         raise HTTPException(status_code=404, detail="Conversation not found.")
     messages = db.execute(
-        "SELECT id, sender, body, created_at FROM messages "
-        "WHERE conversation_id = ? ORDER BY id",
+        "SELECT id, sender, body, created_at FROM messages WHERE conversation_id = ? ORDER BY id",
         (conversation_id,),
     ).fetchall()
     return {**dict(row), "messages": [dict(message) for message in messages]}
@@ -520,14 +515,16 @@ def daily_insights(workspace=Depends(authenticated_workspace)):
         seen_replies.add(normalized)
         words = body.split()
         title = " ".join(words[:6]).strip(" .,:;!?") or "Operator response"
-        suggestions.append({
-            "suggested_title": title[:80],
-            "suggested_content": body[:1000],
-            "source_conversation_id": row["conversation_id"],
-            "customer_name": row["customer_name"],
-            "created_at": row["created_at"],
-            "status": "needs_owner_review",
-        })
+        suggestions.append(
+            {
+                "suggested_title": title[:80],
+                "suggested_content": body[:1000],
+                "source_conversation_id": row["conversation_id"],
+                "customer_name": row["customer_name"],
+                "created_at": row["created_at"],
+                "status": "needs_owner_review",
+            }
+        )
         if len(suggestions) == 5:
             break
 
@@ -545,8 +542,7 @@ def daily_insights(workspace=Depends(authenticated_workspace)):
             "confirmed": appointment_metrics["confirmed"] or 0,
         },
         "top_handoff_reasons": [
-            {"reason": row["reason"], "count": row["occurrences"]}
-            for row in handoff_rows
+            {"reason": row["reason"], "count": row["occurrences"]} for row in handoff_rows
         ],
         "suggested_knowledge_additions": suggestions,
     }
@@ -568,8 +564,7 @@ def create_conversation(
         ).fetchall()
         if payload.customer_id is not None:
             customer = db.execute(
-                "SELECT id, memory_summary FROM customers "
-                "WHERE id = ? AND workspace_id = ?",
+                "SELECT id, memory_summary FROM customers WHERE id = ? AND workspace_id = ?",
                 (payload.customer_id, workspace["id"]),
             ).fetchone()
             if customer is None:

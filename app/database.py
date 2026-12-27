@@ -27,17 +27,12 @@ def connect() -> Iterator[sqlite3.Connection]:
 
 
 def _migrate_conversation_channels(db: sqlite3.Connection) -> None:
-    columns = {
-        row["name"] for row in db.execute("PRAGMA table_info(conversations)").fetchall()
-    }
+    columns = {row["name"] for row in db.execute("PRAGMA table_info(conversations)").fetchall()}
     table_row = db.execute(
         "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'conversations'"
     ).fetchone()
     table_sql = table_row["sql"] if table_row else ""
-    supports_whatsapp = (
-        "whatsapp" in table_sql
-        and "sender_handle" in columns
-    )
+    supports_whatsapp = "whatsapp" in table_sql and "sender_handle" in columns
     if supports_whatsapp:
         return
 
@@ -181,13 +176,10 @@ def initialize_database() -> None:
             row["name"] for row in db.execute("PRAGMA table_info(customers)").fetchall()
         }
         if "memory_summary" not in customer_columns:
-            db.execute(
-                "ALTER TABLE customers ADD COLUMN memory_summary TEXT NOT NULL DEFAULT ''"
-            )
+            db.execute("ALTER TABLE customers ADD COLUMN memory_summary TEXT NOT NULL DEFAULT ''")
 
         conversation_columns = {
-            row["name"]
-            for row in db.execute("PRAGMA table_info(conversations)").fetchall()
+            row["name"] for row in db.execute("PRAGMA table_info(conversations)").fetchall()
         }
         if "customer_id" not in conversation_columns:
             db.execute(
@@ -198,7 +190,6 @@ def initialize_database() -> None:
             "CREATE INDEX IF NOT EXISTS idx_conversations_workspace_customer "
             "ON conversations(workspace_id, customer_id, updated_at DESC)"
         )
-
 
         db.execute(
             "CREATE INDEX IF NOT EXISTS idx_conversations_workspace_updated "
@@ -213,6 +204,5 @@ def initialize_database() -> None:
             "ON messages(provider_message_id) WHERE provider_message_id IS NOT NULL"
         )
         db.execute(
-            "CREATE INDEX IF NOT EXISTS idx_messages_conversation "
-            "ON messages(conversation_id, id)"
+            "CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, id)"
         )

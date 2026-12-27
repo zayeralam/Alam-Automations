@@ -24,9 +24,7 @@ def verify_webhook_signature(raw_body: bytes, signature: str | None, app_secret:
     supplied_digest = signature[7:]
     if len(supplied_digest) != 64:
         return False
-    expected_digest = hmac.new(
-        app_secret.encode("utf-8"), raw_body, hashlib.sha256
-    ).hexdigest()
+    expected_digest = hmac.new(app_secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected_digest, supplied_digest)
 
 
@@ -46,10 +44,7 @@ def send_whatsapp_text(recipient: str, message: str) -> dict[str, Any]:
             "text": {"preview_url": False, "body": message},
         }
     ).encode("utf-8")
-    url = (
-        f"https://graph.facebook.com/{GRAPH_API_VERSION}/"
-        f"{phone_number_id}/messages"
-    )
+    url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{phone_number_id}/messages"
     request = urllib.request.Request(
         url,
         data=payload,
@@ -60,9 +55,7 @@ def send_whatsapp_text(recipient: str, message: str) -> dict[str, Any]:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(
-            request, timeout=META_API_TIMEOUT_SECONDS
-        ) as response:
+        with urllib.request.urlopen(request, timeout=META_API_TIMEOUT_SECONDS) as response:
             result = json.loads(response.read().decode("utf-8"))
             if response.status < 200 or response.status >= 300:
                 raise RuntimeError("Meta Graph API rejected the message.")
@@ -86,9 +79,7 @@ def _workspace_id() -> int:
             detail="WhatsApp webhook workspace configuration is invalid.",
         ) from exc
     with connect() as db:
-        exists = db.execute(
-            "SELECT 1 FROM workspaces WHERE id = ?", (workspace_id,)
-        ).fetchone()
+        exists = db.execute("SELECT 1 FROM workspaces WHERE id = ?", (workspace_id,)).fetchone()
     if exists is None:
         raise HTTPException(
             status_code=503,
@@ -147,8 +138,7 @@ def _iter_incoming_text_messages(payload: dict[str, Any]):
                 message_id = message.get("id")
                 body = message["text"].get("body")
                 if not all(
-                    isinstance(item, str) and item.strip()
-                    for item in (sender, message_id, body)
+                    isinstance(item, str) and item.strip() for item in (sender, message_id, body)
                 ):
                     continue
                 contact = contacts.get(sender, {})
@@ -261,14 +251,12 @@ def _process_incoming_message(workspace_id: int, incoming: dict[str, str]) -> st
             linked_customer_id = action_customer_id or customer_id
             if linked_customer_id is None:
                 customer_cursor = db.execute(
-                    "INSERT INTO customers(workspace_id, external_handle, name) "
-                    "VALUES (?, ?, ?)",
+                    "INSERT INTO customers(workspace_id, external_handle, name) VALUES (?, ?, ?)",
                     (workspace_id, sender, customer_name),
                 )
                 linked_customer_id = customer_cursor.lastrowid
             db.execute(
-                "UPDATE conversations SET customer_id = ? "
-                "WHERE id = ? AND workspace_id = ?",
+                "UPDATE conversations SET customer_id = ? WHERE id = ? AND workspace_id = ?",
                 (linked_customer_id, conversation_id, workspace_id),
             )
         except Exception:
@@ -361,8 +349,7 @@ def _process_incoming_message(workspace_id: int, incoming: dict[str, str]) -> st
 
     with connect() as db:
         db.execute(
-            "INSERT INTO messages(conversation_id, sender, body) "
-            "VALUES (?, 'assistant', ?)",
+            "INSERT INTO messages(conversation_id, sender, body) VALUES (?, 'assistant', ?)",
             (conversation_id, result.reply),
         )
         db.execute(

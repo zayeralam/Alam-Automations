@@ -1,7 +1,6 @@
 import hashlib
 import hmac
 import json
-import os
 import sqlite3
 import tempfile
 from pathlib import Path
@@ -9,14 +8,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-TEST_DB = Path(tempfile.gettempdir()) / "alam_automations_test.sqlite3"
-os.environ["DATABASE_PATH"] = str(TEST_DB)
-
 from app import database
 from app.ai_engine import AIResult, ToolAction
 from app.main import app
 from app import whatsapp
 
+TEST_DB = Path(tempfile.gettempdir()) / "alam_automations_test.sqlite3"
 client = TestClient(app)
 
 
@@ -48,9 +45,7 @@ def setup_workspace(monkeypatch):
 
 
 def signed_headers(body: bytes):
-    digest = hmac.new(
-        b"test-app-secret", body, hashlib.sha256
-    ).hexdigest()
+    digest = hmac.new(b"test-app-secret", body, hashlib.sha256).hexdigest()
     return {
         "Content-Type": "application/json",
         "X-Hub-Signature-256": f"sha256={digest}",
@@ -120,15 +115,9 @@ def test_meta_webhook_verification_rejects_wrong_token():
 def test_signature_validation_accepts_valid_and_rejects_invalid_payload():
     body = json.dumps(webhook_payload()).encode("utf-8")
     valid_signature = signed_headers(body)["X-Hub-Signature-256"]
-    assert whatsapp.verify_webhook_signature(
-        body, valid_signature, "test-app-secret"
-    )
-    assert not whatsapp.verify_webhook_signature(
-        body, "sha256=" + ("0" * 64), "test-app-secret"
-    )
-    assert not whatsapp.verify_webhook_signature(
-        body, None, "test-app-secret"
-    )
+    assert whatsapp.verify_webhook_signature(body, valid_signature, "test-app-secret")
+    assert not whatsapp.verify_webhook_signature(body, "sha256=" + ("0" * 64), "test-app-secret")
+    assert not whatsapp.verify_webhook_signature(body, None, "test-app-secret")
 
 
 def test_invalid_post_signature_is_rejected_before_processing(monkeypatch):
@@ -177,7 +166,8 @@ def test_inbound_text_reuses_open_conversation_and_sends_grounded_reply(
 
     sent = []
     monkeypatch.setattr(
-        whatsapp, "send_whatsapp_text",
+        whatsapp,
+        "send_whatsapp_text",
         lambda recipient, message: sent.append((recipient, message)) or {"messages": []},
     )
 
@@ -197,9 +187,7 @@ def test_inbound_text_reuses_open_conversation_and_sends_grounded_reply(
         )
     ]
 
-    second_payload = webhook_payload(
-        "wamid.second", "What are your opening hours?"
-    )
+    second_payload = webhook_payload("wamid.second", "What are your opening hours?")
     second_body = json.dumps(second_payload).encode("utf-8")
     second = client.post(
         "/api/webhooks/whatsapp",
@@ -211,8 +199,7 @@ def test_inbound_text_reuses_open_conversation_and_sends_grounded_reply(
 
     with database.connect() as db:
         conversations = db.execute(
-            "SELECT id, channel, sender_handle, status FROM conversations "
-            "WHERE workspace_id = ?",
+            "SELECT id, channel, sender_handle, status FROM conversations WHERE workspace_id = ?",
             (workspace_id,),
         ).fetchall()
         messages = db.execute(
@@ -239,7 +226,8 @@ def test_duplicate_provider_message_is_not_processed_twice(monkeypatch):
         )
     sent = []
     monkeypatch.setattr(
-        whatsapp, "send_whatsapp_text",
+        whatsapp,
+        "send_whatsapp_text",
         lambda recipient, message: sent.append(message) or {"messages": []},
     )
     body = json.dumps(webhook_payload("wamid.duplicate")).encode("utf-8")
@@ -256,7 +244,8 @@ def test_handoff_does_not_send_ai_reply_and_marks_conversation(monkeypatch):
     workspace_id = setup_workspace(monkeypatch)
     sent = []
     monkeypatch.setattr(
-        whatsapp, "send_whatsapp_text",
+        whatsapp,
+        "send_whatsapp_text",
         lambda recipient, message: sent.append(message) or {"messages": []},
     )
     body = json.dumps(
@@ -275,9 +264,7 @@ def test_handoff_does_not_send_ai_reply_and_marks_conversation(monkeypatch):
             "SELECT status FROM conversations WHERE workspace_id = ?",
             (workspace_id,),
         ).fetchone()
-        messages = db.execute(
-            "SELECT sender FROM messages"
-        ).fetchall()
+        messages = db.execute("SELECT sender FROM messages").fetchall()
     assert conversation["status"] == "needs_human"
     assert [row["sender"] for row in messages] == ["customer"]
 
@@ -361,8 +348,7 @@ def test_whatsapp_runs_customer_and_appointment_actions_with_audit_logs(
     body = json.dumps(
         webhook_payload(
             "wamid.actions",
-            "Please book Dental consultation Friday at 3 PM. "
-            "My phone is +1 555 123 4567.",
+            "Please book Dental consultation Friday at 3 PM. My phone is +1 555 123 4567.",
         )
     ).encode("utf-8")
     response = client.post(
@@ -380,13 +366,11 @@ def test_whatsapp_runs_customer_and_appointment_actions_with_audit_logs(
             (workspace_id,),
         ).fetchone()
         appointment = db.execute(
-            "SELECT service_name, preferred_time, status FROM appointments "
-            "WHERE workspace_id = ?",
+            "SELECT service_name, preferred_time, status FROM appointments WHERE workspace_id = ?",
             (workspace_id,),
         ).fetchone()
         audit_actions = db.execute(
-            "SELECT action_name FROM audit_logs WHERE workspace_id = ? "
-            "ORDER BY id",
+            "SELECT action_name FROM audit_logs WHERE workspace_id = ? ORDER BY id",
             (workspace_id,),
         ).fetchall()
 
@@ -401,9 +385,7 @@ def test_whatsapp_runs_customer_and_appointment_actions_with_audit_logs(
     ]
 
 
-def test_existing_web_demo_channel_and_messages_survive_schema_migration(
-    tmp_path, monkeypatch
-):
+def test_existing_web_demo_channel_and_messages_survive_schema_migration(tmp_path, monkeypatch):
     legacy_path = tmp_path / "legacy.sqlite3"
     raw = sqlite3.connect(legacy_path)
     raw.executescript(

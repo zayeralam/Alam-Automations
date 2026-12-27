@@ -4,10 +4,41 @@ import re
 from app.ai_engine import AIResult, generate_grounded_reply
 
 STOP_WORDS = {
-    "a", "an", "and", "are", "as", "at", "be", "can", "do", "does", "for",
-    "from", "how", "i", "in", "is", "it", "me", "my", "of", "on", "or",
-    "our", "please", "the", "to", "we", "what", "when", "where", "which",
-    "who", "with", "you", "your",
+    "a",
+    "an",
+    "and",
+    "are",
+    "as",
+    "at",
+    "be",
+    "can",
+    "do",
+    "does",
+    "for",
+    "from",
+    "how",
+    "i",
+    "in",
+    "is",
+    "it",
+    "me",
+    "my",
+    "of",
+    "on",
+    "or",
+    "our",
+    "please",
+    "the",
+    "to",
+    "we",
+    "what",
+    "when",
+    "where",
+    "which",
+    "who",
+    "with",
+    "you",
+    "your",
 }
 
 HANDOFF_REPLY = (
@@ -18,7 +49,8 @@ HANDOFF_REPLY = (
 
 def terms(value: str) -> set[str]:
     return {
-        word for word in re.findall(r"[a-z0-9]+", value.lower())
+        word
+        for word in re.findall(r"[a-z0-9]+", value.lower())
         if len(word) > 1 and word not in STOP_WORDS
     }
 
@@ -99,9 +131,7 @@ def grounded_reply(
         for item in knowledge_items
         if str(item.get("_customer_memory", "")).strip()
     ]
-    approved_knowledge = [
-        item for item in knowledge_items if not item.get("_customer_memory")
-    ]
+    approved_knowledge = [item for item in knowledge_items if not item.get("_customer_memory")]
     if os.getenv("OPENAI_API_KEY"):
         if customer_name is None and not memory_items:
             return generate_grounded_reply(message, approved_knowledge)

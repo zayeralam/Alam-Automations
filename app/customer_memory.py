@@ -42,15 +42,18 @@ def deterministic_summary(
         details.append(f"Customer: {customer_name.strip()[:120]}.")
 
     preferences = [
-        message for message in customer_messages
+        message
+        for message in customer_messages
         if any(term in message.lower() for term in PREFERENCE_TERMS)
     ]
     issues = [
-        message for message in customer_messages
+        message
+        for message in customer_messages
         if any(term in message.lower() for term in ISSUE_TERMS)
     ]
     intents = [
-        message for message in customer_messages
+        message
+        for message in customer_messages
         if any(term in message.lower() for term in INTENT_TERMS)
     ]
 

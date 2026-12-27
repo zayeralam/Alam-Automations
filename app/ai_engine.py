@@ -190,10 +190,13 @@ def _action_matches_customer_message(action: ToolAction, message: str) -> bool:
         return len(handle_digits) >= 7 and handle_digits in message_digits
 
     if action.name == "create_appointment_request":
-        if re.search(
-            r"\b(book|booking|appointment|schedule|callback|call me back)\b",
-            message_lower,
-        ) is None:
+        if (
+            re.search(
+                r"\b(book|booking|appointment|schedule|callback|call me back)\b",
+                message_lower,
+            )
+            is None
+        ):
             return False
         service_name = action.arguments["service_name"].lower()
         if service_name == "callback":
@@ -238,8 +241,7 @@ def generate_grounded_reply(
             "content": str(item.get("content", "")).strip(),
         }
         for item in knowledge_items
-        if str(item.get("title", "")).strip()
-        and str(item.get("content", "")).strip()
+        if str(item.get("title", "")).strip() and str(item.get("content", "")).strip()
     ]
     if not approved_items:
         # Preserve the original no-knowledge fast handoff for ordinary
@@ -248,11 +250,14 @@ def generate_grounded_reply(
             re.search(r"[^@\s]+@[^@\s]+\.[^@\s]+", message) is not None
             or re.search(r"\+?[0-9][0-9 ()-]{5,24}", message) is not None
         )
-        has_booking_intent = re.search(
-            r"\b(book|booking|appointment|schedule|callback|call me back)\b",
-            message,
-            re.IGNORECASE,
-        ) is not None
+        has_booking_intent = (
+            re.search(
+                r"\b(book|booking|appointment|schedule|callback|call me back)\b",
+                message,
+                re.IGNORECASE,
+            )
+            is not None
+        )
         if not (has_contact_intent or has_booking_intent):
             return _handoff("No approved knowledge items are available.")
 
@@ -313,9 +318,7 @@ def generate_grounded_reply(
             try:
                 for tool_call in raw_tool_calls:
                     function = tool_call.function
-                    actions.append(
-                        _validated_tool_action(function.name, function.arguments)
-                    )
+                    actions.append(_validated_tool_action(function.name, function.arguments))
             except (ValueError, ValidationError, TypeError, AttributeError):
                 return _handoff("The AI proposed an invalid or unsupported action.")
 

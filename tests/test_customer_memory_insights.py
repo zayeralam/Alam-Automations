@@ -1,18 +1,15 @@
-import os
 import tempfile
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-TEST_DB = Path(tempfile.gettempdir()) / "alam_automations_test.sqlite3"
-os.environ["DATABASE_PATH"] = str(TEST_DB)
-
 from app.ai_engine import AIResult
 from app.database import connect, initialize_database
 from app.main import app
 from app import main as main_module
 
+TEST_DB = Path(tempfile.gettempdir()) / "alam_automations_test.sqlite3"
 client = TestClient(app)
 
 
@@ -43,8 +40,7 @@ def auth(token):
 def create_customer(workspace_id=1):
     with connect() as db:
         cursor = db.execute(
-            "INSERT INTO customers(workspace_id, external_handle, name) "
-            "VALUES (?, ?, ?)",
+            "INSERT INTO customers(workspace_id, external_handle, name) VALUES (?, ?, ?)",
             (workspace_id, "alex@example.com", "Alex"),
         )
         return cursor.lastrowid
@@ -111,9 +107,7 @@ def test_customer_memory_accumulates_across_resolved_conversations_and_is_inject
     )
     assert second.status_code == 201
     injected_memory = [
-        item["_customer_memory"]
-        for item in seen_contexts[-1]
-        if item.get("_customer_memory")
+        item["_customer_memory"] for item in seen_contexts[-1] if item.get("_customer_memory")
     ]
     assert injected_memory
     assert "morning appointments" in injected_memory[0].lower()

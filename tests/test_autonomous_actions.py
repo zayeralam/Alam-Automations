@@ -1,5 +1,4 @@
 import json
-import os
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -7,13 +6,11 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-TEST_DB = Path(tempfile.gettempdir()) / "alam_automations_test.sqlite3"
-os.environ["DATABASE_PATH"] = str(TEST_DB)
-
 from app.ai_engine import generate_grounded_reply
 from app.database import connect, initialize_database
 from app.main import app
 
+TEST_DB = Path(tempfile.gettempdir()) / "alam_automations_test.sqlite3"
 client = TestClient(app)
 
 
@@ -165,9 +162,7 @@ def test_ai_engine_rejects_invalid_contact_tool_arguments():
 
 
 def test_ai_engine_rejects_unknown_tool_names():
-    fake_client = FakeOpenAIClient(
-        tool_calls=[tool_call("delete_workspace", {"workspace_id": 1})]
-    )
+    fake_client = FakeOpenAIClient(tool_calls=[tool_call("delete_workspace", {"workspace_id": 1})])
     result = generate_grounded_reply("Please book a callback.", [], client=fake_client)
 
     assert result.needs_human is True
@@ -186,8 +181,7 @@ def test_customer_capture_appointment_booking_and_audit_are_persisted(monkeypatc
         json={
             "customer_name": "Jordan",
             "message": (
-                "My phone number is +1 555 123 4567. "
-                "Please book a consultation tomorrow at 3 PM."
+                "My phone number is +1 555 123 4567. Please book a consultation tomorrow at 3 PM."
             ),
         },
     )
@@ -220,15 +214,13 @@ def test_customer_capture_appointment_booking_and_audit_are_persisted(monkeypatc
         "create_appointment_request",
     }
     appointment_log = next(
-        item for item in audit_items
-        if item["action_name"] == "create_appointment_request"
+        item for item in audit_items if item["action_name"] == "create_appointment_request"
     )
     logged_payload = json.loads(appointment_log["payload_json"])
     assert logged_payload["appointment_id"] == appointment["id"]
     assert appointment_log["reason"]
     customer_log = next(
-        item for item in audit_items
-        if item["action_name"] == "upsert_customer_profile"
+        item for item in audit_items if item["action_name"] == "upsert_customer_profile"
     )
     customer_payload = json.loads(customer_log["payload_json"])
     assert customer_payload["external_handle"] == "***4567"
@@ -241,14 +233,15 @@ def test_operator_can_update_appointment_status_and_update_is_audited(monkeypatc
         "app.ai_engine._build_client",
         lambda: FakeOpenAIClient(tool_calls=action_tool_calls()),
     )
-    created = client.post(
+    client.post(
         "/api/conversations",
         headers=auth(token),
-        json={"customer_name": "Jordan", "message": "My phone number is +1 555 123 4567. Book a consultation tomorrow at 3 PM."},
+        json={
+            "customer_name": "Jordan",
+            "message": "My phone number is +1 555 123 4567. Book a consultation tomorrow at 3 PM.",
+        },
     )
-    appointment_id = client.get(
-        "/api/appointments", headers=auth(token)
-    ).json()["items"][0]["id"]
+    appointment_id = client.get("/api/appointments", headers=auth(token)).json()["items"][0]["id"]
 
     updated = client.patch(
         f"/api/appointments/{appointment_id}",
@@ -304,9 +297,7 @@ def test_database_initialization_is_idempotent_and_preserves_existing_tables():
     with connect() as db:
         tables = {
             row["name"]
-            for row in db.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table'"
-            ).fetchall()
+            for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
         }
     assert {"workspaces", "knowledge", "conversations", "messages"} <= tables
     assert {"customers", "appointments", "audit_logs"} <= tables
