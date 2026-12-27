@@ -1,4 +1,4 @@
-import tempfile
+import os
 from pathlib import Path
 
 import pytest
@@ -9,7 +9,7 @@ from app.database import connect, initialize_database
 from app.main import app
 from app import main as main_module
 
-TEST_DB = Path(tempfile.gettempdir()) / "alam_automations_test.sqlite3"
+TEST_DB = Path(os.environ["DATABASE_PATH"])
 client = TestClient(app)
 
 

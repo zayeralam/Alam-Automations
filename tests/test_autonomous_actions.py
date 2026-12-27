@@ -1,5 +1,5 @@
 import json
-import tempfile
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -10,7 +10,7 @@ from app.ai_engine import generate_grounded_reply
 from app.database import connect, initialize_database
 from app.main import app
 
-TEST_DB = Path(tempfile.gettempdir()) / "alam_automations_test.sqlite3"
+TEST_DB = Path(os.environ["DATABASE_PATH"])
 client = TestClient(app)
 
 
